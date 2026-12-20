@@ -1,0 +1,12 @@
+{
+  "name": "air-workshop-live",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server/main.js",
+    "test": "node --test tests/live.test.js"
+  }
+}
