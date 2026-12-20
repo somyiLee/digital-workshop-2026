@@ -13,6 +13,7 @@ const options=(arr,val)=>arr.map((v,i)=>`<option value="${i}" ${i===val?'selecte
 
 const obj=(n,w=580)=>`<i aria-hidden="true" class="obj ${n>3?'clue':''}" style="width:${w}px;background-position:${n%2*100}% ${Math.floor(n%4/2)*100}%"></i>`
 
+const hosted=document.documentElement.hasAttribute('data-cloud')
 const practice=location.pathname.startsWith('/practice')
 const role=({'/host':'H','/screen':'S','/m':'M','/practice':'H','/practice/screen':'S','/practice/m':'M'})[location.pathname]||'M'
 const seat=Number(new URLSearchParams(location.search).get('seat')||0)
@@ -60,7 +61,7 @@ function clocks(){
 setInterval(clocks,250)
 async function post(path,body={}){
  const r=await fetch((practice?'/practice':'')+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,role,seat})})
- const data=await r.json();if(!r.ok)throw Error(data.error);return data
+ const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error),{status:r.status});return data
 }
 async function action(type,fields={},msg=''){
  if(!online)return toast('연결을 확인해 주세요.')
@@ -156,6 +157,12 @@ async function init(){
    }
   }
  }catch(err){
+  if(hosted){
+   history.replaceState(null,'',location.pathname)
+   if(role==='M'&&err.status===401)return login()
+   app.innerHTML='<div class="connecting">'+(err.status>=500?'서버에 연결하지 못했습니다. 원래 링크를 다시 열어 주세요.':role==='S'?'진행자 콘솔에서 공용 화면 링크를 복사해 주세요.':role==='H'?'진행자 전용 링크로 접속해 주세요.':'팀 초대 링크나 행사 QR 코드로 접속해 주세요.')+'</div>'
+   return
+  }
   if(role==='M'&&!practice)login()
   else app.innerHTML=`<div class="connecting">${role==='S'?'진행자 화면에서 공용 화면 링크를 다시 열어 주세요.':'행사 서버를 실행한 노트북의 localhost 주소에서 열어 주세요.'}</div>`
  }
@@ -236,7 +243,7 @@ function host(){
  if(!['P13','B01','T18'].includes(id)&&!practice)controls+=b('qr',v.handout?'QR 닫기':'입장 QR')
  const text=preview||v
  const stat=v.mixMs?'잠시 후 자동 공개':v.kind==='seat'?v.roster.filter(p=>p.ready).length+' / 21명 착석':v.complete?(v.answers.length===21?'21 / 21명 제출 완료':'3 / 3팀 제출 완료'):v.buzz?e(v.buzz):kind==='clue'?v.solved.filter(Boolean).length+' / 3팀 완료':v.canCollect||v.answers.length?'제출 '+v.answers.length+' / '+(id==='P02'?'3팀':'21명'):'접속 '+v.online+' / 21명'
- const header=`<div class="hHead"><strong>Air　<span>진행자 콘솔</span></strong><span>${e(v.mode)}　·　${v.part}</span><span class="${v.screens?'online':'off'}">공용 화면 ${v.screens?v.screens+'대 연결':'대기 중'}</span>${openPractice('','발표 연습','practiceLink')}${btn('roster',icon('team')+'　'+v.online+' / 21명')}${b('pause',icon(v.paused?'play':'pause')+(v.paused?' 재개':' 일시정지'))}</div>
+ const header=`<div class="hHead"><strong>Air　<span>진행자 콘솔</span></strong><span>${e(v.mode)}　·　${v.part}</span><span class="${v.screens?'online':'off'}">공용 화면 ${v.screens?v.screens+'대 연결':'대기 중'}</span>${hosted?'':openPractice('','발표 연습','practiceLink')}${btn('roster',icon('team')+'　'+v.online+' / 21명')}${b('pause',icon(v.paused?'play':'pause')+(v.paused?' 재개':' 일시정지'))}</div>
  `
  return `<div class="desk ${practice?'sim':''}" data-scene="${peek.id}">${practice?practiceTools():header}
  <div class="hCenter"><aside>${side(playlist)}</aside>
@@ -357,9 +364,9 @@ function show(which){
  panel=which
  const rows=v.roster
  switch(which){
- case 'links':return boxes('화면 연결',`<a class="primary" href="/screen" target="_blank" rel="noopener">이 노트북에서 공용 화면 열기 ↗</a><p>공용 화면에서는 ← → 또는 Page Up·Page Down으로 진행하세요. 마우스를 움직이면 이전·다음 버튼도 보입니다.</p><p>같은 Wi-Fi에서 PC나 휴대폰으로 아래 주소를 열거나 QR을 스캔하세요.</p>
+ case 'links':return boxes('화면 연결',`<a class="primary" href="${hosted?e(v.screenURL):'/screen'}" target="_blank" rel="noopener">이 노트북에서 공용 화면 열기 ↗</a><p>공용 화면에서는 ← → 또는 Page Up·Page Down으로 진행하세요. 마우스를 움직이면 이전·다음 버튼도 보입니다.</p><p>${hosted?'':'같은 Wi-Fi에서 '}PC나 휴대폰으로 아래 주소를 열거나 QR을 스캔하세요.</p>
   <select aria-label="참여 접속 주소" id="address">${options(v.urls,v.slot)}</select>
-  ${v.qr}<a href="/m" target="_blank" rel="noopener">이 노트북에서 참여 화면 열기 ↗</a>
+  ${v.qr}<a href="${hosted?e(v.urls[v.slot]):'/m'}" target="_blank" rel="noopener">이 노트북에서 참여 화면 열기 ↗</a>
   ${b('qr',v.handout?'입장 QR 닫기':'공용 화면에 QR 표시')+b('remote','외부 공용 화면 링크 복사')}<small>이 링크를 열면 발표를 넘길 수 있어요. 발표용 기기에만 전달하세요.</small>`)
  case 'roster':{
   if(!v.dealt)return boxes('참석자·팀 관리','<p>2부에 본인 이름을 선택하면 팀 배정과 연결됩니다. 현재 '+rows.filter(p=>p.linked).length+'명 확인</p>'+rows.filter(p=>p.name).map(p=>'<div class="person"><span>'+e(p.name)+'</span><small>'+(p.online?'접속 중':'미접속')+'</small><b>'+(p.linked?e(p.member):'')+'</b></div>').join(''))
