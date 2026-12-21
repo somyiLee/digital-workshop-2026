@@ -176,8 +176,8 @@ function views(room,urls,screenURL){
   const initialTime=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
   let html=status(draft,count).pubView.html.replaceAll('<span data-clock></span>',initialTime)
   // The console is open without a PIN. Managed photos are only fetched on air.
-  if(x.whoItem?.managed){
-   html=html.replace(/<img class="albumPic" data-photo="[^"]+"[^>]*>/,'<div class="albumPic photoPending">사진은 출제할 때 공개됩니다</div>')
+  if(x.whoItem?.managed&&x.visual){
+   html=html.replaceAll(x.visual,'<div class="albumPic photoPending">사진은 출제할 때 공개됩니다</div>')
   }
   return html
  }

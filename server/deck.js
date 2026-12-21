@@ -69,7 +69,7 @@ function whoQuiz(id,title,items){
   const ans=opts?answer+' · '+choices['ABC'.indexOf(answer)]:answer
   const visual=photo==='sample'
    ?'<div class="albumPic samplePic" role="img" aria-label="AI 예시 사진" style="background-position:'+((i-3)*50)+'% center"></div>'
-   :photo?'<img class="albumPic" data-photo="/who-photo/'+pad(i+1)+'" alt="어린 시절 사진">':undefined
+   :photo?'<img class="albumPic" src="/who-photo/'+pad(i+1)+'" alt="어린 시절 사진">':undefined
   const picks=opts?'<div class="tmiChoices">'+opts.map((v,j)=>'<div><i>'+abc(j)+'</i>'+safe(v)+'</div>').join('')+'</div>':''
   const prompt=photo||hints?.length?question:'이야기의 주인공은 누구일까요?'
   const story=photo?'':(hints?.length?hints:[question]).map((line,j)=>'<p><small>0'+(j+1)+'</small>'+safe(line)+'</p>').join('')

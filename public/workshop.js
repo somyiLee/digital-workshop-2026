@@ -19,6 +19,10 @@ const seat=Number(new URLSearchParams(location.search).get('seat')||0)
 let phoneMode=true,guest=0,phoneFrame,refreshPractice
 const openPractice=(href,label,cls='')=>`<a target="_blank" rel="noopener" class="${cls}" href="/practice${href}">${label} ↗</a>`
 const app=$('#app'),dlg=$('#modal')
+const photos=typeof workshopPhotos==='undefined'?null:workshopPhotos
+function setView(el,html){
+ el.innerHTML=photos?.prepare?.(html)??html
+}
 document.body.className='live-'+role
 document.title=(practice?'연습 · ':'')+({H:'진행자',S:'공용 화면',M:'참여하기'})[role]+' · 2026 Workshop'
 let v,src,pending=false,online=false,tab='',panel='',preview=null,offset=0,edit=false,query='',filter=-1,toastTimer
@@ -159,10 +163,10 @@ function receive(next){
   // Keep the captured bingo button in the DOM while other teams edit.
   else if(!writing&&!bonusUI.arranging)render(update,showTeams)
   else if(!stable){
-   if($('.mirror .screen'))$('.mirror .screen').innerHTML=v.html
+   if($('.mirror .screen'))setView($('.mirror .screen'),v.html)
    if(writing&&$('.teamRibbon'))$('.teamRibbon').outerHTML=participantScores()
    if(panel==='scores'&&dlg.open)show('scores')
-   workshopPhotos.sync()
+   photos?.sync()
    clocks()
   }
   if(role==='S')updateSlideButtons()
@@ -420,7 +424,7 @@ function render(changed=false,showTeams=false){
  const oldFrame=!changed&&$('.monitor .screen,.mirror .screen')
  const nextContent=role==='H'&&preview?preview.html:v.html
  const keep=oldFrame&&oldFrame.stageHTML===nextContent
- app.innerHTML=role==='M'?mobile():`<div id="surface">${role==='H'?host():stage(v.html)+bonusUI.screenControls()}</div>`
+ setView(app,role==='M'?mobile():`<div id="surface">${role==='H'?host():stage(v.html)+bonusUI.screenControls()}</div>`)
  const frame=$('.monitor .screen,.mirror .screen')
  if(keep&&frame)frame.replaceWith(oldFrame)
  else if(frame)frame.stageHTML=nextContent
@@ -439,7 +443,7 @@ function render(changed=false,showTeams=false){
  // A participant's mirror and the host's upcoming thumbnail never control the room.
  const demoButton=$('.live-S #surface [data-report-next],.monitor [data-report-next]')
  if(demoButton)demoButton.disabled=!preview&&(v.paused||!online)
- workshopPhotos.sync(v.bonus?null:v.id)
+ photos?.sync(v.bonus?null:v.id)
  syncStartLabel();fit();clocks();syncQuestions()
  if(changed)reveal()
  if(role==='H'&&!preview&&v.kind==='buzz'&&v.buzzTeam!=null){

@@ -148,6 +148,14 @@ test('Photo loader shares in-flight and displayed private photos, drops them on 
   URL:{createObjectURL:()=> 'blob:test',revokeObjectURL:()=>dropped++},
   fetch:async(path,options)=>{assert.equal(options.cache,'no-store');requests++;return {ok:true,blob:async()=>({})}}})
  const loader=vm.runInContext(source('photos')+'\nworkshopPhotos',box)
+ const markup='<img class="albumPic" src="/who-photo/04" alt="어린 시절 사진">'
+ const prepared=loader.prepare(markup)
+ assert(prepared.includes(' data-photo="/who-photo/04"'))
+ assert(!prepared.includes(' src="/who-photo/04"'))
+ assert.equal(loader.prepare('<img src="/assets/cover.webp">'),'<img src="/assets/cover.webp">')
+ box.URL.createObjectURL=null
+ assert.equal(loader.prepare(markup),markup)
+ box.URL.createObjectURL=()=> 'blob:test'
  const photo=()=>({dataset:{photo:'/who-photo/04'}})
  loader.sync('P02')
  assert.equal(requests,0)
@@ -159,6 +167,28 @@ test('Photo loader shares in-flight and displayed private photos, drops them on 
  assert.equal(requests,1)
  nodes=[];loader.sync('P04')
  assert.equal(dropped,1)
+})
+test('A failed or undecodable quiz photo can be retried without changing the answer',async()=>{
+ const img={dataset:{photo:'/who-photo/01'},isConnected:true}
+ let tries=0
+ const box=vm.createContext({window:{addEventListener(){}},document:{querySelectorAll:()=>[img]},
+  navigator:{saveData:true},AbortController,URL:{createObjectURL:()=> 'blob:'+tries,revokeObjectURL(){}},
+  fetch:async path=>{assert.equal(path,img.dataset.photo);return {ok:++tries>1,blob:async()=>({})}}})
+ const loader=vm.runInContext(source('photos')+'\nworkshopPhotos',box)
+ const settle=()=>new Promise(resolve=>setImmediate(resolve))
+ loader.sync()
+ await settle()
+ assert.match(img.alt,/다시/)
+ img.onclick()
+ await settle()
+ assert.equal(img.src,'blob:2')
+ img.onerror()
+ assert.match(img.alt,/다시/)
+ img.onclick()
+ await settle()
+ assert.equal(img.src,'blob:3')
+ assert.equal(img.onclick,null)
+ assert.equal(img.alt,'어린 시절 사진')
 })
 // Exercise the view functions with snapshots and no browser, network or real sessions.
 function client(pathname){

@@ -9,17 +9,47 @@ const workshopPhotos=(()=>{
   P03B:['ab'],P04:['project-panels'],P12:['team-dinner']
  }
  const current=new Map()
+ // Keep the wire markup usable by tabs opened before this loader existed.
+ // Only opted-in pages defer the native request to share one private blob.
+ const label=text=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><text x="120" y="125" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#344b87">'+text+'</text></svg>')
+ const waiting=label('사진을 불러오는 중…'),retry=label('눌러서 사진 다시 보기')
+ function prepare(html){
+  if(!URL.createObjectURL||typeof AbortController==='undefined')return html
+  return html.replace(/ src="(\/who-photo\/\d{2})"/g,' data-photo="$1" src="'+waiting+'"')
+ }
  function release(path,item){
   current.delete(path)
   item.controller.abort()
   if(item.url)URL.revokeObjectURL(item.url)
  }
+ function failed(path,item){
+  if(current.get(path)!==item)return
+  release(path,item)
+  for(const img of item.nodes){
+   img.onerror=null
+   img.src=retry
+   img.alt='사진을 다시 불러오려면 눌러 주세요.'
+   img.onclick=()=>sync()
+  }
+ }
+ function show(path,item){
+  for(const img of item.nodes){
+   if(img.src===item.url)continue
+   img.onerror=()=>{if(img.isConnected)failed(path,item)}
+   img.src=item.url
+  }
+ }
  function attach(path,nodes){
   const prior=current.get(path)
   if(prior){
    prior.nodes=nodes
-   if(prior.url)for(const img of nodes)if(img.src!==prior.url)img.src=prior.url
+   if(prior.url)show(path,prior)
    return
+  }
+  for(const img of nodes)if(img.src===retry){
+   img.onclick=null
+   img.alt='어린 시절 사진'
+   img.src=waiting
   }
   const item={nodes,controller:new AbortController()}
   current.set(path,item)
@@ -29,15 +59,8 @@ const workshopPhotos=(()=>{
   }).then(blob=>{
    if(current.get(path)!==item)return
    item.url=URL.createObjectURL(blob)
-   for(const img of item.nodes)img.src=item.url
-  }).catch(()=>{
-   if(current.get(path)!==item)return
-   current.delete(path)
-   for(const img of item.nodes){
-    img.alt='사진을 다시 불러오려면 눌러 주세요.'
-    img.onclick=()=>sync()
-   }
-  })
+   show(path,item)
+  }).catch(()=>failed(path,item))
  }
  function sync(id){
   const visible=new Map()
@@ -59,5 +82,5 @@ const workshopPhotos=(()=>{
  }
  window.addEventListener('pagehide',()=>{for(const [path,item] of current)release(path,item)})
  window.addEventListener('pageshow',ev=>{if(ev.persisted)sync()})
- return {sync}
+ return {prepare,sync}
 })()

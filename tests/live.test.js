@@ -1295,14 +1295,20 @@ test('Eight managed questions use the supplied order, hide private previews and 
  assert.throws(()=>move(16))
  move(0)
  assert.match(get('S').html,/단서 하나/)
- assert(!get('S').html.includes('data-photo'))
+ assert(!get('S').html.includes('/who-photo/'))
  s.photoSlots={0:true,7:true}
  for(const i of [0,7]){
   move(2*i)
   assert.match(get('S').html,new RegExp('0'+(i+1)+' / 08'))
-  assert.match(get(0).visual,new RegExp('/who-photo/0'+(i+1)))
+  // Long-lived /m tabs render both the mirror and the answer from native HTML.
+  const src=' src="/who-photo/0'+(i+1)+'"'
+  for(const part of [get(0).visual,get(0).html,get('S').html])assert(part.includes(src))
   assert(!JSON.stringify(get(0)).includes('단서 하나'))
-  assert(!render.preview(s,'P03',2*i,0).includes('data-photo'))
+  for(const step of [2*i,2*i+1]){
+   const preview=render.preview(s,'P03',step,0)
+   assert(!preview.includes('/who-photo/'))
+   assert(preview.includes('photoPending'))
+  }
   assert.throws(()=>send(0,'whoHint'))
   send('H','whoHint')
   assert.match(get('S').html,/단서 하나/)
@@ -1312,7 +1318,9 @@ test('Eight managed questions use the supplied order, hide private previews and 
   assert.deepEqual(get(0).story,who[i].hints)
   assert.throws(()=>send('H','whoHint'))
   send(0,'answer',{value:'C'})
+  assert(get(0).submitted&&get(0).visual.includes(src)&&get(0).html.includes(src))
   send('H','close')
+  assert(get(0).visual.includes(src)&&get(0).html.includes(src))
   assert.equal(get(0).hit,true)
   assert.equal(get(0).points,1)
  }

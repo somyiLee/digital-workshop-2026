@@ -96,7 +96,13 @@ test('Private photo storage needs an editor to change files and an on-air sessio
  state.id='P03'
  await assert.rejects(request('GET'),/404/)
  for(const c of [{as:'stage'},{ah:'host'},{am:'player'}])assert.deepEqual(await request('GET',c),png)
+ state.step=1
+ assert.deepEqual(await request('GET',{am:'player'}),png)
+ state.paused=true
+ await assert.rejects(request('GET',{am:'player'}),/404/)
+ state.paused=false
  state.step=2
+ await assert.rejects(request('GET',{am:'player'}),/404/)
  await assert.rejects(request('GET',{as:'stage'}),/404/)
  resetRoom(state)
  assert.deepEqual(state.photoSlots,{0:true})
