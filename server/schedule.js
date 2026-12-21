@@ -19,7 +19,7 @@ Object.assign(times,{OP:time(0)+'–'+midOpening,T01:midOpening+'–'+time(1)})
 // Public overview and private running order both follow the workshop clock.
 const program=[
  {label:'Part 1',name:'Town Hall',time:period(0,50),art:0},
- {label:'휴식',name:'10분 휴식',time:times.B01},
+ {label:'휴식',name:'10분 휴식 예정',time:times.B01},
  {label:'Part 2',name:'Team Building',time:period(60,180),art:2}
 ]
 const sections={}
@@ -36,5 +36,11 @@ group('P01',60,65,'','프롤로그','Part 2 · Team Building')
 group('P02',65,95,'01','Meet the Cast')
 group('P03B',95,115,'02','Behind the Scenes')
 group('P06B',125,160,'03','One Take, Seven Views')
+sections.P08X={label:'선택',name:'보너스 게임',time:'시간에 따라 진행'}
+times.P08X=times.P08Y='선택 진행'
 group('P08B',160,180,'04','End Credits')
-module.exports={startsAt,hour,time,times,period,program,sections,returnAt:startsAt+3600000,returnLabel:'오후 '+(hour-11)+'시',spokenReturn:['한 시','두 시','세 시','네 시'][hour-12]}
+const isBreak=id=>id==='B01'||id==='P06'
+const breakMinutes=(s,id=s.id)=>s.breaks?.[id]??10
+// The actual return time follows the host's timer, even for a late start.
+const returnTime=s=>s.until?new Date(s.until+9*3600000).toISOString().slice(11,16):''
+module.exports={isBreak,breakMinutes,returnTime,startsAt,hour,time,times,period,program,sections,returnAt:startsAt+3600000,returnLabel:'오후 '+(hour-11)+'시',spokenReturn:['한 시','두 시','세 시','네 시'][hour-12]}

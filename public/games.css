@@ -130,7 +130,13 @@
 .sketchPair .copy p{font-size:41px;text-wrap:balance}
 .sketchArt{display:block;object-fit:contain;filter:drop-shadow(0 24px 20px #3345921c)}
 .sketchPair .sketchArt{width:570px;height:570px}
-.notepad .sketchArt,.largeScript .sketchArt{margin:16px auto;max-width:min(85%,270px);max-height:220px}
+.sketchKey{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:14px;background:#edf3ff;padding:12px 14px;margin-bottom:16px;border-radius:16px;box-shadow:0 5px 0 white;word-break:keep-all}
+.sketchKey .sketchArt{width:126px;height:126px;flex-shrink:0;filter:drop-shadow(0 6px 6px #3345921a)}
+.sketchKey small,.sketchKey span{display:block;line-height:1.4;font-size:16px;color:var(--blue);font-weight:660}
+.sketchKey strong{display:block;font-size:25px;line-height:1.24;letter-spacing:-.045em;margin:5px 0 8px}
+.sketchKey span{font-size:16px;color:#4b6285}
+.largeScript .sketchKey .sketchArt{width:188px;height:188px}
+.largeScript .sketchKey strong{font-size:31px}
 .mBody>.sketchArt{width:min(78%,310px);margin:24px auto}
 .sketchPad{width:470px;aspect-ratio:1.08;position:relative;transform:rotate(-7deg);border-radius:9%;background:repeating-linear-gradient(#fff 0 10.75%,#d9e4ff 10.75% 11.1%);box-shadow:inset 0 -11px 2px #c3d2f5,0 22px 0 #91a9f9,0 44px 55px #28479227}
 .sketchPad::before{content:'';position:absolute;left:10%;top:-7%;width:80%;height:16%;background:repeating-linear-gradient(90deg,#98b6ff 0 2%,#d7e6ff 3%,#758cdd 6%,transparent 6.5% 13.3%);border-radius:8px}
@@ -202,3 +208,24 @@
  .celebrate i{animation:glide 6s ease-in-out infinite alternate;animation-delay:var(--delay)}
  @keyframes glide{0%{translate:-10px -12px;rotate:-24deg}100%{translate:9px 18px;rotate:36deg}}
 }
+
+.desk .hHead .resetEvent{border:1px solid #e7bec3;background:#fff8f8;color:#a23745;border-radius:11px;padding:0 16px;font-weight:650;min-height:45px;font-size:18px}
+.desk .hHead .resetEvent:hover{background:#ffedf0;border-color:#cd7b87}
+.resetConfirm{max-width:610px;font-size:20px;line-height:1.6;word-break:keep-all}
+.resetConfirm p{margin:0 0 14px}
+.resetConfirm strong{display:block;color:#a23745}
+.resetConfirm>div{display:flex;justify-content:flex-end;gap:12px;margin-top:28px}
+.resetConfirm .confirmReset{background:#b83547;color:white;border-radius:12px;font-weight:680;padding:0 22px;font-size:19px;min-height:48px}
+.resetConfirm .confirmReset:hover{background:#9b2538}
+.nameTile[hidden]{display:none}
+.drawGrid section{grid-template-columns:155px repeat(var(--columns,7),minmax(0,1fr))}
+.nameTile span{max-width:94%;text-align:center;line-height:1.1;overflow-wrap:anywhere}
+.nameTile.longName{font-size:24px}
+.compactDraw section{grid-template-rows:repeat(2,70px);row-gap:8px}
+.compactDraw .teamKey{grid-row:1 / span 2}
+.compactDraw .nameTile{height:70px;border-radius:18px;font-size:30px}
+.compactDraw .longName{font-size:19px}
+.compactDraw .nameTile small{position:static;margin-right:5px;font-size:15px;white-space:nowrap}
+.compactDraw .nameTile.seated::after{top:-3px;right:2px;bottom:auto;font-size:20px}
+.compactDraw .nameTile:has(small){font-size:22px}
+.compactDraw .longName:has(small){font-size:16px}

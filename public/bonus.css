@@ -1,0 +1,241 @@
+/* Bonus games use the same 1600 × 900 stage and console as the regular deck. */
+.hFoot .bonusLaunch{color:#364eb5;border-radius:14px;background:#e8edff;padding:11px 21px}
+.hFoot .bonusLaunch:before{content:"✦";margin-right:9px;color:#5f70e6}
+#modal:has(.bonusMenu) .sheetbody{padding-top:14px}
+.bonusMenu .earlyGame{color:#42568a;font-size:15px;margin-top:8px}
+.sheetbody .bonusMenu section{display:grid;grid-template-columns:118px 1fr;gap:28px;align-items:center;padding:19px 26px}
+.bonusMenu h3{font-size:21px;margin-bottom:4px}
+.bonusMenu p{line-height:1.5;color:#344869}
+.bonusMenu section:last-child{margin-bottom:0;background:#edfaf8}
+.menuArt,.numberBall{display:grid;place-items:center;color:#293e95;aspect-ratio:1;border-radius:50%;font-weight:780;background:radial-gradient(ellipse at 30% 15%,white 0%,#ffffff69 7%,#eaf3ff26 21%,transparent 46%),radial-gradient(circle at 34% 31%,#dbeeff 4%,#a4c3ff 42%,#97aafa 67%,#dbd9ff 82%);box-shadow:inset -5px -5px 13px #fff9,0 12px 16px -9px #5274ca72}
+.menuArt{font-size:58px;rotate:-12deg;letter-spacing:-.06em}
+.songIcon,.phoneDisc{color:white;background:radial-gradient(circle,#6274d5 0 27%,white 27.5% 28%,transparent 29%),repeating-radial-gradient(circle,#9ac7e45c 0 1px,transparent 1px 4px),conic-gradient(#508dc7,#c9e8ff,#739cde,#94ead2,#508dc7);box-shadow:0 8px 20px #589dbc44}
+.menuArt.songIcon{font-size:37px;rotate:10deg}
+.bonusPage{padding:62px 76px 63px;justify-content:space-between;letter-spacing:-.04em}
+.bonusKicker{display:flex;align-items:center;justify-content:space-between;color:var(--blue);font-size:35px;font-weight:720;letter-spacing:-.025em}
+.bonusKicker span{font-size:32px;letter-spacing:-.04em;font-weight:640}
+.t0{--team:#3e58bc;--tint:#dfe8ff}
+.t1{--team:#097668;--tint:#c4f2e8}
+.t2{--team:#985011;--tint:#ffe5a9}
+.bingoRace{display:grid;grid-template-columns:335px repeat(3,minmax(0,1fr));align-items:center;gap:26px}
+.callSide{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.callSide small{font-size:33px;color:var(--blue);font-weight:660;margin-top:23px}
+.callSide strong{font-size:56px;line-height:1.16;overflow-wrap:anywhere;max-width:100%;text-wrap:balance}
+.callSide strong.manyNames{font-size:34px}
+.numberBall{width:262px;font-size:139px;color:#182f6e;font-variant-numeric:tabular-nums;letter-spacing:-.055em;line-height:1;box-shadow:inset 0 -8px 20px #ffffff9c,0 38px 24px -27px #4165c268}
+.raceCard{background:#ffffffb8;border-radius:35px;padding:26px 24px 23px;border:4px solid transparent}
+.raceCard.hot{background:white;border-color:var(--team);box-shadow:0 15px 35px -12px #30448336}
+.raceCard h2,.songSeats>div{display:flex;align-items:center;gap:15px;font-size:32px}
+.raceCard h2{height:83px;line-height:1.13;overflow-wrap:anywhere}
+.teamBadge{width:55px;height:55px;flex:none;display:grid;place-items:center;font-size:32px;border-radius:50%;background:var(--tint);color:var(--team);font-style:normal;font-weight:740}
+.raceGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:24px 0 27px}
+.raceGrid i{aspect-ratio:1;border-radius:13px;background:#e1e9f6}
+.raceGrid .on{background:var(--tint);box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--team) 34%,transparent)}
+.raceCard .line{background:var(--team)}
+.raceCard footer,.raceCard footer div,.callStrip{display:flex;align-items:center}
+.raceCard footer{color:var(--team);font-size:40px;justify-content:space-between}
+.raceCard footer div{gap:12px}.raceCard footer i{width:23px;height:23px;border-radius:50%}
+.raceCard footer i:not(.line){background:#dbe4f3}
+.callStrip{height:74px;gap:19px;font-size:32px;color:#374d74;font-weight:590}
+.callStrip b{color:var(--blue);margin-right:17px}
+.callStrip span{margin-left:auto}
+.callStrip i{font-style:normal;background:white;border-radius:50%;display:grid;place-items:center;width:67px;height:67px;font-weight:660}
+.callStrip i:last-of-type{color:white;background:var(--blue)}
+/* The label and record are CSS shapes so no song-specific artwork or metadata is sent. */
+.tunePair{display:grid;grid-template-columns:850px 1fr;align-items:center}
+.tunePair small{color:var(--blue);font-size:45px;font-weight:630}
+.tunePair h1{font-size:130px;line-height:1.09;letter-spacing:-.06em;margin:32px 0 43px}
+.tunePair h1.trackAnswer{overflow-wrap:anywhere;word-break:normal;line-height:1.16;max-width:810px;text-wrap:balance}
+.songStatus{font-size:40px;font-weight:650;line-height:1.2}
+.recordArt{width:507px;height:507px;justify-self:center;position:relative;display:grid;place-items:center;filter:drop-shadow(4px 34px 26px #3552ae3d);}
+.recordArt i{position:absolute;inset:0;border-radius:50%;overflow:hidden}
+.recordArt i:before{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#ffdd85 0 31%,#ffea9c 32%,#ffffffbf 32.5%,transparent 33%),repeating-radial-gradient(circle,#4155a52e 0 2px,transparent 2px 6px),conic-gradient(from 70deg,#6784df,#a9baff 10%,#d0f5fd,#7098ee 27%,#4966d0,#96a3f1,#d5dfff 65%,#84c5fc 75%,#6077de);box-shadow:inset 0 1px 24px 8px #fff9,inset 1px -13px 32px #2b3e9a88}
+.recordArt b,.recordArt span{font-family:Arial,sans-serif;font-weight:750;line-height:1}
+.recordArt b{rotate:-14deg;color:#314da9;font-size:144px;z-index:1}
+.recordArt span{position:absolute;top:23px;right:1px;font-size:130px;color:#36bfa8;rotate:22deg;text-shadow:2px 4px #a5dfeb}
+.songSeats{display:grid;grid-template-columns:repeat(3,1fr);gap:23px}
+.songSeats>div{min-height:102px;border-radius:26px;background:#ffffffbf;padding:9px 22px;overflow-wrap:anywhere;line-height:1.12}
+.songSeats>div.hot{background:var(--tint);box-shadow:inset 0 0 0 3px var(--team)}
+.songSeats span{color:var(--team);margin-left:auto;font-size:28px;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ .recordArt.spinning i:before{animation:recordSpin 5s linear infinite}
+ .callStrip i:last-of-type,.numberGrid .latest{animation:bonusPop .42s ease-out }
+}
+@keyframes recordSpin{to{transform:rotate(1turn)}}
+@keyframes bonusPop{0%{scale:.75}55%{scale:1.1}100%{scale:1}}
+.bonusDesk .hHead>b{margin-right:auto;color:var(--blue)}
+.bonusDesk .hFoot{gap:21px}
+.bonusDesk .hFoot b{color:var(--blue)}
+.bonusDesk .right{padding:29px;gap:18px;overflow:auto}
+.bonusDesk .right p,.bonusCue{font-size:20px;line-height:1.48;color:#415778}
+.bonusDesk h3{margin:0;font-size:25px}
+.bonusControls{margin:18px 0 12px;background:white;padding:13px 15px;border-radius:15px;min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bonusControls>strong{font-size:23px;line-height:1.15;color:var(--blue);max-width:315px;overflow-wrap:anywhere}
+.bonusControls>div{display:flex;gap:7px;align-items:center;font-size:19px;color:#425a83}
+.bonusControls .secondary,.bonusControls .primary{padding:0 12px;white-space:nowrap}
+.bonusCue{margin-top:16px;font-size:21px;line-height:1.47;font-weight:550}
+.bonusScore{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:16px 0;padding:16px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.bonusScore span{color:var(--blue);white-space:nowrap}
+.repInfo{margin-top:46px}
+.repInfo p{font-size:20px;margin:15px 0}
+.repInfo button{width:100%;margin-top:5px}
+.bonusDesk .right .winNotice{text-align:center;margin:50px 0}
+.bonusDesk .right .winNotice h2{font-size:36px;margin:18px 0;color:var(--blue)}
+.bonusDesk .right>.primary{max-width:100%}
+.numberGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;font-variant-numeric:tabular-nums}
+.numberGrid>*{aspect-ratio:1;display:grid;place-items:center;font-size:24px;background:white;line-height:1;font-weight:680;box-shadow:0 0 0 1px #d4def0 inset;border-radius:13px;letter-spacing:-.03em;color:#344766}
+.numberGrid button{color:var(--team);box-shadow:0 0 0 2px var(--tint) inset}
+.numberGrid button:focus-visible{outline:3px solid var(--team)}
+@media(hover:hover) and (pointer:fine){
+ .numberGrid button:hover:not(:disabled){background:white;color:var(--team);box-shadow:inset 0 0 0 3px var(--team)}
+}
+.numberGrid .on,.numberGrid .line{position:relative}
+.numberGrid .on:after,.numberGrid .line:after{content:"✓";position:absolute;top:4px;right:6px;font-weight:800;font-size:11px;line-height:1}
+.numberGrid .on{background:var(--tint);color:var(--team);box-shadow:none}
+.numberGrid .line{background:var(--team);color:white;box-shadow:none}
+.numberGrid .latest{outline:3px solid #ed9761;outline-offset:-3px}
+/* Put the board and number picker within reach on one phone screen. */
+.mBody:has(.teamEditor){padding:14px 16px 16px}
+.teamEditor{margin:10px auto 0;max-width:485px;touch-action:manipulation;line-height:1.32}
+.teamEditor .editHeading,.teamEditor .numHeading{display:flex;align-items:center;justify-content:space-between}
+.participant .mBody .teamEditor h2{font-size:23px;margin:0}
+.teamEditor .editHeading b{color:var(--team);font-size:18px}
+.teamEditor p{font-size:14px;line-height:1.4;margin:5px 0 12px}
+.editableBoard{gap:5px}
+.editableBoard button{height:clamp(34px,6.3dvh,57px);aspect-ratio:auto;border-radius:11px;font-size:22px}
+.editableBoard button.emptyCell{background:#ffffffbc;color:#869dc3;font-weight:560}
+.editableBoard button.activeCell,.editableBoard button.activeCell:hover:not(:disabled){background:var(--team);color:white;box-shadow:0 3px 8px #1c41972a}
+.teamEditor .numHeading{font-size:15px;margin:10px 0 5px}
+.numHeading button{font-size:14px;color:#405886;padding:7px}
+.bingoPalette,.callPalette{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.bingoPalette button,.callPalette>*{height:clamp(34px,5.6dvh,50px);background:white;border-radius:8px;display:grid;place-items:center;font-size:16px;line-height:1;font-variant-numeric:tabular-nums;box-shadow:0 1px 3px #13285d0f}
+.bingoPalette button.placed{background:var(--tint);color:var(--team);box-shadow:inset 0 0 0 1px #213b9024;font-weight:510}
+.editableBoard button:not(.emptyCell),.bingoPalette button{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.bingoDragging,.bingoDragging .teamEditor button{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.teamEditor .dragSource{opacity:.35}
+.bingoDragging .editableBoard button.dragTarget{background:var(--tint);color:var(--team);box-shadow:inset 0 0 0 3px var(--team)}
+.bingoDrag{position:fixed;left:0;top:0;z-index:100;pointer-events:none;display:grid;place-items:center;width:46px;height:40px;border:2px solid white;border-radius:12px;background:var(--team);color:white;font-size:21px;font-weight:720;box-shadow:0 5px 15px #162e6238}
+.teamEditor>.primary,.teamPhone>.secondary{width:100%;height:46px;font-size:17px;margin:13px 0 0}
+.teamEditor>.primary:disabled{opacity:1;background:#dae4f6;color:#516289}
+.teamPhone>.secondary{margin:0 0 8px}
+.teamPhone .numberGrid>*{aspect-ratio:auto;height:clamp(38px,8dvh,74px)}
+@media(max-width:359px),(max-height:680px){
+ .mBody:has(.teamEditor){padding:9px 10px}
+ .teamEditor{margin-top:3px}
+ .teamEditor .numHeading{margin:2px 0}
+ .teamEditor p{font-size:13px;margin:3px 0 7px}
+ .participant .mBody .teamEditor h2{font-size:20px}
+ .editableBoard{gap:4px}
+ .editableBoard button{height:clamp(31px,5.7dvh,39px);font-size:18px}
+ .bingoPalette{gap:3px}
+ .bingoPalette button{height:clamp(31px,5.2dvh,35px);font-size:14px}
+ .teamEditor>.primary{height:40px;font-size:15px;margin-top:8px}
+}
+@media(min-width:960px),(min-height:681px) and (max-height:800px){
+ .editableBoard button{height:clamp(31px,5.55dvh,55px)}
+ .bingoPalette button{height:clamp(28px,4.95dvh,47px)}
+ .teamEditor .numHeading{margin:4px 0 3px}
+ .teamEditor p{margin:4px 0 8px}
+ .teamEditor>.primary{margin-top:10px;height:42px}
+}
+@media(min-width:960px){
+ .participant .mBody:has(.teamPhone){padding:18px 22px}
+ .participant .mBody .teamPhone h2{margin:12px 0 8px}
+ .teamPhone p{margin:7px 0 13px}
+ .teamPhone .numberGrid>*{height:clamp(32px,7.2dvh,72px)}
+}
+@media(max-height:680px){
+ .teamPhone .numberGrid>*{height:clamp(33px,7.15dvh,46px)}
+ .teamPhone>.secondary{min-height:39px;height:39px}
+ .mBody:has(.teamPhone){padding-block:11px}
+ .teamPhone .gridMeta,.teamPhone p{margin-bottom:10px}
+}
+.hostPrep,.hostCaller{display:flex;flex-direction:column;gap:16px;min-height:0}
+.hostPrep section{background:#f3f7ff;padding:19px 20px;border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:13px}
+.hostPrep section b{font-size:21px;overflow-wrap:anywhere}
+.hostPrep section span{font-size:19px;color:var(--team);font-weight:700}
+.hostPrep section div,.hostPrep section small{grid-column:1/-1}
+.hostPrep section div{height:9px;background:var(--tint);border-radius:10px;overflow:hidden}
+.hostPrep section i{display:block;height:100%;background:var(--team)}
+.hostPrep small{font-size:17px;color:#52678a}
+.hostCaller .callerName{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:17px 18px;border-radius:16px;color:var(--team);background:var(--tint)}
+.callerName strong{font-size:24px;overflow-wrap:anywhere}
+.callerName b{font-size:19px;white-space:nowrap}
+.hostCaller .callPalette{gap:8px 5px}
+.hostCaller .callPalette>*{height:45px;font-size:19px;border:1px solid #d7e2f6;border-radius:11px;color:#617395}
+.callPalette .used{background:#e0e8f6;color:#617295;border-color:transparent;box-shadow:none;text-decoration:line-through}
+.hostCaller .callPalette .recent{color:white;background:var(--blue);border-color:var(--blue);font-weight:720}
+.hostCaller .calledList{max-height:167px}
+.hostCaller .calledList p{font-size:18px;line-height:1.4}
+.hostCaller .calledList small{font-size:17px}
+.bonusDesk .right:has(.hostCaller){padding:24px}
+.bonusDesk .right .hostCaller p{font-size:18px}
+.bonusDesk .right .hostPrep p{font-size:19px}
+.bonusDesk .right .hostPrep h3,.bonusDesk .right .hostCaller h3{font-size:26px}
+.calledList{overflow:auto;min-height:90px;scrollbar-width:thin}
+.calledList small,.playerBox small{display:block;color:#536a8b;margin-bottom:8px}
+.calledList p{font-variant-numeric:tabular-nums;word-break:normal}
+.playerBox{font-size:20px;display:grid;gap:13px}
+.pickAudio,.playerBox>button{display:grid;place-items:center;position:relative;border-radius:11px;background:#ebf0ff;color:var(--blue);font-weight:660;height:48px;overflow:hidden}
+.pickAudio input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.pickAudio:focus-within{box-shadow:0 0 0 2px var(--blue)}
+.pickAudio.muted{opacity:.56}
+.playerBox select,.playerBox label:not(.pickAudio) input{display:block;width:100%;min-width:0;padding:10px;border:1px solid #cdd9ed;border-radius:10px;background:white;height:50px;margin-top:6px;font-size:20px;font-weight:500}
+.playerBox label{min-width:0;font-weight:670}
+.playerBox small{font-size:17px;line-height:1.48}
+.playerBox .clipOffset,.playState,.clipKeys{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.playerBox .clipOffset input#songOffset{width:120px}
+.clipKeys button{flex:1;color:var(--blue);border-color:#bdcbee;background:#eef3ff;white-space:nowrap;font-weight:740;padding-inline:7px}
+.playState{font-size:17px;color:#516999}
+.pointsTable.withBonus>div,.pointsTable.withBonus>header{grid-template-columns:96px minmax(0,1fr) 105px 105px 155px 105px 105px 134px 156px}
+.teamPhone .gridMeta,.miniRace{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.teamPhone p{margin:7px 0 19px}
+.teamPhone .gridMeta{color:var(--blue);margin:0 0 12px}
+.teamPhone .numberGrid{max-width:435px;margin:auto}
+.teamPhone .numberGrid>*{font-size:clamp(18px,5.6vw,24px)}
+.teamPhone .miniRace{margin:18px 0;gap:6px}
+.miniRace div{color:var(--team);background:var(--tint);flex:1;font-size:15px;text-align:center;border-radius:10px;padding:9px 0}
+/* A team captain can call from their own board or the full range. */
+.turnHead{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.turnHead .editLink{color:#3d5294;font-size:15px;white-space:nowrap;padding:8px 12px;border-radius:11px;background:#fff;box-shadow:inset 0 0 0 1px #c7d7f5}
+.teamPhone .miniRace .playing{box-shadow:inset 0 0 0 2px var(--team)}
+.participant .mBody:has(.turnPad){padding:14px 16px}
+.participant .mBody .turnPad{max-width:435px;margin:12px auto 0;--cell:clamp(38px,7.4dvh,70px)}
+.participant .mBody .turnPad h2{margin:0;font-size:26px;color:var(--team)}
+.turnPad .turnHead{min-height:36px}
+.turnPad p{font-size:15px;margin:6px 0 17px}
+.turnPad .gridMeta{color:var(--ink)}
+.turnPad .numberGrid>*,.turnPad .callPalette>*{height:var(--cell);touch-action:manipulation}
+.turnPad .callPalette{row-gap:7px}
+.turnPad .callPalette button{color:var(--team);font-weight:680;box-shadow:0 0 0 1px var(--tint) inset}
+.turnPad button.selected,.turnPad button.selected:hover:not(:disabled){background:var(--team);color:white;box-shadow:0 3px 10px #14275731}
+.turnPad .turnActions{display:grid;grid-template-columns:1fr 1.95fr;gap:8px;margin-top:16px}
+.turnPad .turnActions button{width:100%;height:51px;min-height:0;margin:0;padding:0 4px;font-size:16px;white-space:nowrap}
+.turnActions .primary{background:var(--team)}
+.turnActions .primary:disabled{opacity:1;background:#dce6f6;color:#4e627f}
+.turnPad .miniRace{margin:14px 0 0}
+@media(max-height:740px),(max-width:360px){
+ .participant .mBody:has(.turnPad){padding:9px 11px}
+ .participant .mBody .turnPad{margin-top:4px;--cell:clamp(31px,6.9dvh,48px)}
+ .participant .mBody .turnPad h2{font-size:23px}
+ .turnPad p{font-size:14px;margin:4px 0 10px}
+ .turnPad .gridMeta{margin-bottom:8px}
+ .turnPad .numberGrid{gap:5px}
+ .turnPad .callPalette{gap:5px 3px}
+ .turnPad .callPalette>*{font-size:14px}
+ .turnPad .turnActions,.turnPad .miniRace{margin-top:10px}
+ .turnPad .turnActions button{height:43px;font-size:15px}
+}
+.songPhone{text-align:center;padding:5vh 0 0}
+.songPhone h2{margin:15px 0}
+.songPhone .buzzer,.phoneDisc{margin:35px auto}
+.phoneDisc{display:grid;place-items:center;border-radius:50%;font-size:55px;aspect-ratio:1;width:min(190px,60vw);rotate:12deg}
+.songPhone p[role]{font-weight:720;color:var(--blue);font-size:20px}
+@media(max-width:360px){
+ .mBody:has(.teamPhone){padding:17px 13px}
+ .teamPhone .numberGrid{gap:5px}
+ .teamPhone .gridMeta{font-size:15px}
+ .teamPhone .miniRace{margin:12px 0}
+ .teamPhone p,.teamPhone small{font-size:14px}
+ .songPhone{padding-top:1vh}
+}

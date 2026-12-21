@@ -1,9 +1,10 @@
 'use strict'
+const {createBonus,totals,scoreValue}=require('./bonus')
 const crypto=require('node:crypto')
 const schedule=require('./schedule')
 const DATA=require('./content')
 const makeDeck=require('./deck')
-const {drawTeams,canDraw,claimName,needsName,shuffled}=require('./teams')
+const {drawTeams,canDraw,claimName,claimGuest,extraSeat,linkRemainingGuests,needsName,members,shuffled}=require('./teams')
 const token=()=>crypto.randomBytes(24).toString('hex')
 const teams=[0,1,2]
 const ab=i=>'ABC'[i]
@@ -14,7 +15,6 @@ function text(x,max=150,needed=true){
  check(typeof x==='string'&&x.trim().length<=max&&(!needed||x.trim()),'입력값과 글자 수를 확인해 주세요.')
  return x.trim()
 }
-const groupOf=id=>Math.floor(id/7)
 // A nickname identifies a new seat. Only the existing browser session can reuse a claimed seat.
 function join(s,rawName,actor){
  const name=text(rawName,12).normalize('NFKC').replace(/\s+/gu,' ')
@@ -29,13 +29,13 @@ function join(s,rawName,actor){
   return current
  }
  check(!match?.token,'이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.')
- check(!s.finish,'종료된 행사입니다.')
- // Provisional seats are independent of the 21 real names shown in Part 2.
+ check(!s.finish||s.bonus,'종료된 행사입니다.')
+ // Provisional seats keep nickname history separate from the Part 2 name draw.
  const free=s.players.filter(p=>!p.token).sort((a,b)=>Number(!!a.name)-Number(!!b.name)||a.seat-b.seat||a.team-b.team)
- const player=match||free[0]
- check(player,'21명이 모두 입장했습니다. 진행자에게 문의해 주세요.')
+ const player=match||free[0]||extraSeat(s)
  player.name=name
  player.token=token()
+ if(player.guest)linkRemainingGuests(s)
  return player
 }
 const inputs=['poll','team','who','vote','buzz','seat','clue','letter']
@@ -47,14 +47,18 @@ const mixing=s=>s.id==='P01'&&s.step===1&&(s.until>0||s.left>0)
 const rubrics={P03:[9,7],P04:[5,7],P05:[DATA.quiz.length,6],P07:[DATA.sketches.length,7],P08:[1,14]}
 function initial(conf){
  const cards=teams.map(deal)
+ const count=Math.max(3,conf.roster.length)
+ const sizes=teams.map(t=>Math.floor((count+2-t)/3))
+ const rep=[0,sizes[0],sizes[0]+sizes[1]]
  return {version:4,qaClosed:false,phase:0,rev:0,epoch:0,id:'IN',step:0,control:token(),screen:token(),paused:false,until:0,left:0,
-  players:Array.from({length:21},(_,id)=>{
-   return {id,team:groupOf(id),seat:id%7,card:cards[groupOf(id)][id%7],name:'',token:'',ready:false}
-  }),rep:[0,7,14],teamNames:['A팀','B팀','C팀'],traits:['','',''],moments:['','',''],
+  players:Array.from({length:count},(_,id)=>{
+   const team=id<rep[1]?0:id<rep[2]?1:2,seat=id-rep[team]
+   return {id,team,seat,card:cards[team][seat%7],name:'',token:'',ready:false,guest:id>=conf.roster.length}
+  }),rep,teamNames:['A팀','B팀','C팀'],traits:['','',''],moments:['','',''],
   polls:{},questions:[],questionId:null,scores:{},support:[0,0,0],solved:[false,false,false],lockedUntil:[0,0,0],logs:[],seen:{},addresses:0,handout:false,selected:[],finish:false}
 }
 function createRoom(conf){
- check(conf.roster.length===21&&conf.staff.length===3&&conf.who.length===9&&conf.predictions.length===5&&Array.isArray(conf.letters)&&conf.letters.length>0&&conf.letters.every(note=>typeof note==='string'&&note.trim()),'행사 자료 개수가 맞지 않습니다.')
+ check(Array.isArray(conf.roster)&&conf.staff.length===3&&conf.who.length===9&&conf.predictions.length===5&&Array.isArray(conf.letters)&&conf.letters.length>0&&conf.letters.every(note=>typeof note==='string'&&note.trim()),'행사 자료 개수가 맞지 않습니다.')
  check(new Set(conf.roster.filter(Boolean)).size===conf.roster.filter(Boolean).length,'팀 명단에 같은 이름이 두 번 있습니다.')
  for(const [i,item] of conf.who.entries()){
   if(item.photo){
@@ -85,9 +89,12 @@ function createRoom(conf){
   const key=kind+'-'+q
   if(!own(s.scores,key))s.scores[key]=a
  }
+ const bonus=createBonus({check,text,log,round})
  function board(s,final=true){
+  const extra=totals(s)
   return teams.map(t=>{
    const points=Object.keys(rubrics).slice(0,final?5:3).map(id=>Array.from({length:rubrics[id][0]},(_,q)=>s.scores[id+'-'+q]?.[t]??0).reduce((sum,n)=>sum+n,0))
+   if(extra)points.push(extra[t])
    return {t,name:s.teamNames[t],points,total:points.reduce((a,b)=>a+b,0)}
   }).sort((a,b)=>b.total-a.total)
  }
@@ -107,12 +114,21 @@ function createRoom(conf){
   p.buzz=null;p.open=true
   const n=duration(s);s.until=n?now+n*1000:0
  }
- function transition(s,id,step,now,confirm=false){
+ function validateBreak(minutes){
+  check(Number.isInteger(minutes)&&minutes>=1&&minutes<=180,'휴식 시간은 1~180분 사이의 정수로 입력해 주세요.')
+ }
+ function startBreak(s,minutes,now){
+  s.breaks={...s.breaks,[s.id]:minutes}
+  s.until=now+minutes*60000
+  s.left=0
+ }
+ function transition(s,id,step,now,confirm=false,minutes=schedule.breakMinutes(s,id)){
   check(own(map,id)&&Number.isInteger(step)&&map[id].steps[step],'장면을 확인해 주세요.')
   check(!s.paused,'재개 후 이동해 주세요.')
   check(!round(s)?.buzz,'답변을 판정한 뒤 이동해 주세요.')
   if(round(s)?.open&&timed(s))check(confirm,'응답 마감 확인이 필요합니다.')
   if(id==='T09'&&step>=2&&!hasVotes(s)){id='T10';step=0}
+  if(schedule.isBreak(id))validateBreak(minutes)
   const fromCover=s.id==='P01'&&s.step===0
   close(s)
   s.id=id;s.step=step;s.epoch++;s.handout=false;delete s.featuredLetter
@@ -126,10 +142,7 @@ function createRoom(conf){
   if(p&&['poll','team'].includes(x.kind))p.published=false
   if(x.kind==='seat'&&(fromCover||!s.teamsLocked))s.until=now+mixMs
   else if(inputs.includes(x.kind)&&!p?.published&&!(id==='P10'&&step===3))open(s,now)
-  else if(id==='B01'){
-   const rehearsal=conf.mode==='리허설'&&Math.abs(now-(schedule.returnAt-600000))>3600000
-   s.until=rehearsal||s.practice?now+600000:Math.max(now,schedule.returnAt)
-  }
+  else if(schedule.isBreak(id))startBreak(s,minutes,now)
   else if(x.timer)s.until=now+1000*duration(s)
   s.finish=id==='P13'&&step===1
   if(x.result&&p){
@@ -159,7 +172,12 @@ function createRoom(conf){
  function phaseDue(s,now){
   return s.id==='P08'&&s.step===0&&s.until&&s.until-now<=clueThresholds[s.phase]*1000
  }
+ function due(s,now){
+  if(s.bonus)return !!s.bonus.buzz&&s.bonus.buzz.until<=now
+  return !s.paused&&(phaseDue(s,now)||s.until&&s.until<=now||round(s)?.buzz?.until<=now)
+ }
  function tick(s,now){
+  if(s.bonus)return bonus.expire(s,now)
   if(s.paused)return false
   const p=round(s)
   let changed=false
@@ -179,6 +197,13 @@ function createRoom(conf){
  }
  // Keep prior ballots available in storage, but never mix them with the new AI vote.
  function upgrade(s,now=Date.now()){
+  // In-progress boards from the turn-based version keep their calls and score.
+  if(s.bonus?.kind==='bingo'&&!s.bonus.ready){
+   const b=s.bonus
+   b.ready=teams.map(()=>b.called.length>0);b.versions=[0,0,0]
+   if(!b.called.length)b.boards=teams.map(()=>Array(25).fill(null))
+   delete b.turn;s.epoch++;return true
+  }
   // The old fourth project and the former recap now lead to the three-service recap.
   if(s.id==='P05'&&s.step>=map.P05.steps.length-1&&(s.step>=map.P05.steps.length||s.until||s.left||round(s)?.open)){
    close(s);s.step=map.P05.steps.length-1
@@ -221,7 +246,7 @@ function createRoom(conf){
   const {id,step:k,version}=s
   s.version=4;s.epoch++;s.qaClosed=false
   const cards=teams.map(deal)
-  for(const u of s.players)u.card=id==='P08'?u.seat:cards[u.team][u.seat]
+  for(const u of s.players)u.card=id==='P08'?u.seat%7:cards[u.team][u.seat%7]
   s.legacyPolls??={}
   for(const key of Object.keys(s.polls)){
    if(key.startsWith('T')){s.legacyPolls[key]=s.polls[key];delete s.polls[key]}
@@ -251,14 +276,19 @@ function createRoom(conf){
  function host(s,a,now){
   const p=round(s),x=at(s)
   switch(a.type){
-  case 'move':return transition(s,a.id,a.step,now,a.confirm===true)
+  case 'move':return transition(s,a.id,a.step,now,a.confirm===true,a.minutes)
+  case 'breakTime':
+   check(schedule.isBreak(s.id)&&!s.paused,'휴식 화면에서 시간을 변경할 수 있습니다.')
+   validateBreak(a.minutes)
+   startBreak(s,a.minutes,now)
+   s.epoch++
+   return log(s,'휴식 '+a.minutes+'분 시작')
   case 'pause':
    if(!s.paused){
     s.left=s.until?Math.max(0,s.until-now):0;s.until=0;s.paused=true
     if(p?.buzz){p.buzz.left=Math.max(0,p.buzz.until-now);p.buzz.until=0}
    }else{
     s.until=s.left?now+s.left:0;s.left=0;s.paused=false
-    if(s.id==='B01'&&!s.practice&&conf.mode!=='리허설')s.until=Math.max(now,schedule.returnAt)
     if(p?.buzz)p.buzz.until=now+p.buzz.left
    }
    return log(s,s.paused?'일시정지':'재개')
@@ -286,8 +316,9 @@ function createRoom(conf){
    return log(s,'질문 상태 변경')
   }
   case 'correct':{
-   check(own(rubrics,a.id)&&Number.isInteger(a.q)&&a.q>=0&&a.q<rubrics[a.id][0])
-   check(teams.includes(a.team)&&Number.isInteger(a.points)&&a.points>=0&&a.points<=rubrics[a.id][1])
+   const extra=own(scoreValue,a.id)&&own(s.scores,a.id+'-'+a.q)
+   check(Number.isInteger(a.q)&&a.q>=0&&(extra||own(rubrics,a.id)&&a.q<rubrics[a.id][0]))
+   check(teams.includes(a.team)&&Number.isInteger(a.points)&&a.points>=0&&a.points<=(extra?scoreValue[a.id]:['P03','P04'].includes(a.id)?members(s,a.team).length:rubrics[a.id][1]))
    const reason=text(a.reason,100),v=s.scores[a.id+'-'+a.q]??=[0,0,0],was=v[a.team]
    v[a.team]=a.points
    return log(s,a.id+' '+(a.q+1)+'번 '+ab(a.team)+'팀 '+was+' → '+a.points+'점 · '+reason)
@@ -313,6 +344,7 @@ function createRoom(conf){
   case 'judge':{
    check(x.kind==='buzz'&&p?.buzz,'현재 답변권을 가진 팀이 없습니다.')
    const t=p.buzz.team
+   check(a.team==null||a.team===t,'답변 팀이 바뀌었습니다. 현재 팀을 확인해 주세요.')
    if(a.ok===true){
     const v=[0,0,0];v[t]=x.score
     score(s,s.id,question(s),v);p.winner=t;p.buzz=null
@@ -337,6 +369,7 @@ function createRoom(conf){
   }
   if(a.type==='identify'){
    check(s.id.startsWith('P')&&s.id<'P12'&&!s.practice)
+   if(a.guest===true)return claimGuest(s,u)
    claimName(s,u,a.member);return
   }
   check(!needsName(s,u),'본인 이름을 먼저 선택해 주세요.')
@@ -395,6 +428,7 @@ function createRoom(conf){
     target.id==='P08'&&step===1||target.id==='P10'&&step>0
   let confirm=''
   if(active)confirm=current.id==='T09'&&dir>0&&!hasVotes(s)?'응답이 없습니다. 투표를 마감하고 다음 장으로 이동할까요?':target.steps[step].result?'지금 응답을 마감하고 결과를 공개할까요?':'지금 응답을 마감하고 이동할까요?'
+  else if(dir>0&&at(s).kind==='bonusIntro')confirm=current.name+' 게임을 건너뛸까요?'
   else if(reveal)confirm='내용을 공개할까요?'
   else if(dir>0&&target.id==='P01'&&step===0)confirm='2부를 시작할까요?'
   else if(target.id==='P13'&&step===1)confirm='단체사진 촬영을 마치고 회식을 안내할까요?'
@@ -406,6 +440,27 @@ function createRoom(conf){
  }
  function act(s,actor,a,now=Date.now()){
   check(a.epoch===s.epoch,'장면이 바뀌었습니다. 현재 화면에서 확인해 주세요.')
+  if(a.type==='reset'){
+   check(actor==='H'&&a.confirm===true,'진행자 화면에서 전체 초기화를 확인해 주세요.')
+   // Keep only the two open console sessions and monotonic counters. Invalidate every nickname.
+   const fresh=initial(conf)
+   Object.assign(fresh,{control:s.control,screen:s.screen,rev:s.rev,epoch:s.epoch+1})
+   for(const key of Object.keys(s))delete s[key]
+   Object.assign(s,fresh)
+   return
+  }
+  if(s.bonus){
+   if(actor==='H'&&['rep','address'].includes(a.type))return host(s,a,now)
+   const advance=actor==='H'&&a.type==='bonusEnd'&&s.bonus.scheduled
+   bonus.handle(s,actor,a,now)
+   if(advance)transition(s,adjacent(s,1).id,0,now)
+   return
+  }
+  if(actor==='H'&&a.type==='bonusStart'){
+   const scheduled=a.scheduled===true
+   if(scheduled)check(!s.paused&&at(s).kind==='bonusIntro'&&at(s).game===a.game,'현재 순서에서 시작할 수 없는 게임입니다.')
+   return bonus.start(s,a.game,now,scheduled)
+  }
   if(actor==='S'){
    check(a.type==='slide','스크린에서는 이전·다음 이동만 가능합니다.')
    check(!round(s)?.buzz,'답변이 끝난 뒤 이동할 수 있습니다.')
@@ -416,6 +471,6 @@ function createRoom(conf){
   }else if(actor==='H')host(s,a,now)
   else{check(Number.isInteger(actor)&&s.players[actor],'입장 후 참여해 주세요.');participant(s,actor,a,now)}
  }
- return {upgrade,phaseDue,duration,mixing,mixMs,deck,map,index,scene,at,qkey,round,qaOpen,board,act,tick,navigation,hasVotes,inputs,reps,conf}
+ return {upgrade,due,phaseDue,duration,mixing,mixMs,deck,map,index,scene,at,qkey,round,qaOpen,board,act,tick,navigation,hasVotes,inputs,reps,conf}
 }
 module.exports={createRoom,initial,join,check,text,teams,ab,cap}

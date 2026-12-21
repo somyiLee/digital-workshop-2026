@@ -150,5 +150,5 @@ module.exports=function townHall({scene,chapter,step,frame,obj,grid,dot,beads,he
  scene('T18','마무리 인사')
  step('마무리 인사','<div class="page thanks"><h1>감사합니다</h1></div>','감사합니다')
  scene('B01','Break Time')
- step('휴식 시작',`<div class="page intermission"><h1>잠시 쉬어 갈게요</h1><p><strong>${schedule.returnLabel}</strong>에 다시 만나요.</p><small>PART 2 · AC Digital Playground</small><b data-break>10:00</b></div>`,'잠시 쉬어 갈게요',schedule.returnLabel+'에 다시 만나요.',{kind:'break'})
+ step('휴식 시작',`<div class="page intermission"><h1>잠시 쉬어 갈게요</h1><p data-rest-label></p><small>PART 2 · AC Digital Playground</small><b data-break></b></div>`,'잠시 쉬어 갈게요','',{kind:'break'})
 }

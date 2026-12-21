@@ -5,21 +5,29 @@ module.exports=function gameViews(room,e){
  const {frame,foot,dot}=room.deck
  const teams=[0,1,2],letter=i=>'ABC'[i]
  function lineup(s,show){
-  const ready=s.players.filter(p=>p.ready).length
+  const count=s.players.length,ready=s.players.filter(p=>p.ready).length
+  const order=s.players.slice().sort((a,b)=>memberId(a)-memberId(b))
+  const max=Math.ceil(count/3),pages=Math.ceil(max/16)
+  const pageSize=Math.ceil(max/pages)
+  const columns=pageSize>8?Math.ceil(pageSize/2):pageSize
   const rows=teams.map(t=>{
-   const row=show?members(s,t):s.players.filter(p=>Math.floor(memberId(p)/7)===t).sort((a,b)=>memberId(a)-memberId(b))
-   const count=row.filter(r=>r.ready).length
+   const row=show?members(s,t):order.slice(Math.ceil(t*count/3),Math.ceil((t+1)*count/3))
+   const seated=row.filter(r=>r.ready).length
    const label=show?letter(t)+'팀':'?'
-   const tags=row.map(p=>{
+   const tags=row.map((p,i)=>{
     const rep=show&&s.rep[t]===p.id
-    return '<div data-member="'+memberId(p)+'" class="nameTile'+(show&&p.ready?' seated':'')+'">'+
-     (rep?'<small>대표</small>':'')+'<span>'+e(memberName(room.conf,p))+'</span></div>'
+    const name=memberName(room.conf,p),long=Array.from(name).length>4
+    const page=Math.floor(i*pages/row.length)
+    return '<div data-member="'+memberId(p)+'" data-page="'+page+'" '+(page?'hidden ':'')+'class="nameTile'+(long?' longName':'')+(show&&p.ready?' seated':'')+'">'+
+     (rep?'<small>대표</small>':'')+'<span>'+e(name)+'</span></div>'
    }).join('')
-   return '<section><div class="teamKey"><b>'+label+'</b>'+(show?'<small>'+count+' / 7</small>':'')+'</div>'+tags+'</section>'
+   return '<section><div class="teamKey"><b>'+label+'</b>'+(show?'<small>'+seated+' / '+row.length+'</small>':'')+'</div>'+tags+'</section>'
   }).join('')
+  const page=pages>1?'<b data-draw-page>1 / '+pages+'</b>　':''
   return frame(show?'오늘의 세 팀':'오늘, 누구와 한 팀일까요?',
-   '<div class="drawGrid">'+rows+'</div>',show?'착석　'+ready+' / 21':'Team Building　·　21명',
-   foot(show?'같은 팀끼리 모여서 착석 완료를 눌러 주세요.':'잠시 후 팀이 공개됩니다.',show?'대표는 손을 들어 주세요.':'세 팀　·　일곱 명씩'),
+   '<div class="drawGrid'+(pageSize>8?' compactDraw':'')+'" data-pages="'+pages+'" data-started="'+((s.drawnAt||0)+room.mixMs)+'" style="--columns:'+columns+'">'+rows+'</div>',
+   page+(show?'착석　'+ready+' / '+count:'Team Building　·　'+count+'명'),
+   foot(show?'같은 팀끼리 모여서 착석 완료를 눌러 주세요.':'잠시 후 팀이 공개됩니다.',show?'대표는 손을 들어 주세요.':'A · B · C 세 팀'),
    'drawBoard '+(show?'dealt':'waiting'))
  }
  function awards(s){
@@ -54,7 +62,7 @@ module.exports=function gameViews(room,e){
   if(!x.result){
    const body=prompt+'<div class="votePair">'+cards+'</div>'+track
    const html=frame('상무님의 선택',body,question.idx+'　　 <span data-clock></span>',
-    foot('실시간 예상　·　'+total+' / 21명 참여','정답자 한 명당 팀에 1점'),'votePage')
+    foot('실시간 예상　·　'+total+'명 참여','정답자 한 명당 팀에 1점'),'votePage')
    return {html,live}
   }
   const {choice,reason}=room.conf.predictions[q]
@@ -81,9 +89,10 @@ module.exports=function gameViews(room,e){
  function podium(s,ranking){
   const winners=ranking.filter(r=>r.total===ranking[0].total)
   const prize=ranking[0].total?(winners.length>1?'공동 1위 팀 시상':'종합 1위 팀 시상'):'점수 집계 전'
-  const grid='<div class="pointsTable"><header><b>순위</b><b>팀</b><b>인물</b><b>A / B</b><b>프로젝트</b><b>그림</b><b>추리</b><b>합계</b></header>'+
+  const extra=ranking[0].points.length>5
+  const grid='<div class="pointsTable'+(extra?' withBonus':'')+'"><header><b>순위</b><b>팀</b><b>인물</b><b>A / B</b><b>프로젝트</b><b>그림</b><b>추리</b>'+(extra?'<b>보너스</b>':'')+'<b>합계</b></header>'+
    ranking.map(({t,name,total,points})=>'<div class="'+(total&&total===ranking[0].total?'winner':'')+'"><span>'+(1+ranking.findIndex(r=>r.total===total))+'위</span><b>'+dot(t,29)+e(name)+'</b>'+points.map(n=>'<span>'+n+'</span>').join('')+'<strong>'+total+'점</strong></div>').join('')+'</div>'
-  return frame('최종 순위',grid,'Team Building',foot('다섯 종목 합산　·　동점은 공동 순위',prize),'teamPodium')
+  return frame('최종 순위',grid,'Team Building',foot((extra?'보너스 포함':'다섯 종목 합산')+'　·　동점은 공동 순위',prize),'teamPodium')
  }
  return {lineup,whoResult,vote,gratitude,podium}
 }

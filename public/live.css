@@ -259,3 +259,11 @@
 .sim .hOps{gap:7px}
 .sim .notepad p{font-size:23px}
 
+
+.restControl{display:inline-flex;align-items:center;gap:10px;color:var(--blue);font-weight:680;font-size:19px}
+.restControl input{border:1px solid #a6bbec;border-radius:9px;background:#f2f6ff;width:90px;height:42px;padding:0 8px;text-align:center;color:#152956;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}
+.restControl input:focus{outline:3px solid #b5caff;border-color:var(--blue)}
+.mobileRestClock{display:block;margin:20px 0;font-size:clamp(42px,14vw,80px);font-variant-numeric:tabular-nums;letter-spacing:-.04em;color:var(--blue)}
+.mobileRestClock.ready{font-size:30px}
+.midBreak .sh,.bonusIntro .sh{min-height:100px}
+.sh [data-break]{font-variant-numeric:tabular-nums}

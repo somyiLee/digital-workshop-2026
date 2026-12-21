@@ -25,7 +25,9 @@ function database(cfg,bucket){
   }
   const state=row.body||prev?.state
   if(state?.rev!==row.rev)throw Error('State mismatch')
-  const value={state,active:row.active}
+  const prefix=state.generation?state.generation+':':''
+  const active=prefix?row.active.filter(id=>id.startsWith(prefix)).map(id=>id.slice(prefix.length)):row.active
+  const value={state,active}
   if(!snapshot||row.rev>=snapshot.state.rev)snapshot=value
   return value
  }
@@ -43,6 +45,13 @@ function database(cfg,bucket){
   for(let attempt=0;attempt<40;attempt++){
    const row=await load(heartbeat,cache&&!change&&!attempt)
    const draft=structuredClone(row.state)
+   if(!draft.openVersion){
+    room.upgrade(draft)
+    for(const p of draft.players)p.guest??=(p.member??p.id)>=config.roster.length
+    draft.openVersion=1
+    await save(draft)
+    continue
+   }
    if(room.tick(draft,Date.now())){
     await save(draft)
     continue
@@ -56,7 +65,16 @@ function database(cfg,bucket){
  }
  return {update}
 }
-function presenter(origin,invite,screen){
- return views(room,[origin+'/m#'+invite],origin+'/screen#'+screen)
+function resetRoom(s){
+ const fresh=initial(config)
+ fresh.openVersion=1
+ fresh.rev=s.rev
+ fresh.generation=s.rev+1
+ fresh.epoch=s.epoch+1
+ for(const key of Object.keys(s))delete s[key]
+ Object.assign(s,fresh)
 }
-module.exports={room,database,presenter}
+function presenter(origin){
+ return views(room,[origin+'/m'],origin+'/screen')
+}
+module.exports={room,database,presenter,resetRoom}

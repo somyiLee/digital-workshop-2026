@@ -33,7 +33,7 @@ function result(title,heading=sc.name,extra={}){
 }
 scene('IN','입장 대기','QR과 접속 인원을 확인해 주세요. 시작 시각에 본행사 시작을 누르면 전체 순서가 열립니다.')
 step('워크샵 표지',poster('cover','Samil PwC Acceleration center Digital Team · 2026 Workshop · Town Hall & Team Building'),'2026 Workshop','Town Hall & Team Building',{kind:'entry'})
-step('입장 QR',`<div class="page entry">${pair(copy('Samil PwC Acceleration center Digital Team','2026<br>Workshop','Town Hall & Team Building'),qr)}${foot('<span class="startBlock"><span>12.22 TUE　'+schedule.time(0)+'</span><small>시작까지</small><strong data-start></strong></span>','접속  <b data-count></b> / 21명')}</div>`,'워크샵 입장','',{kind:'entry'})
+step('입장 QR',`<div class="page entry">${pair(copy('Samil PwC Acceleration center Digital Team','2026<br>Workshop','Town Hall & Team Building'),qr)}${foot('<span class="startBlock"><span>12.22 TUE　'+schedule.time(0)+'</span><small>시작까지</small><strong data-start></strong></span>','접속  <b data-count></b>명')}</div>`,'워크샵 입장','',{kind:'entry'})
 function chapter(id,no,name,title,subtitle,art,script){
  scene(id,name,script)
  sc.chapter=true
@@ -53,13 +53,13 @@ step('워크샵 전체 안내',frame('오늘의 순서','<div class="program">'+
  '오늘의 순서',schedule.program.map(item=>[item.name,item.time]),{kind:'program',program:schedule.program})
 
 require('./town')({scene,chapter,step,frame,obj,grid,dot,beads,hero,abc})
-const tf=(h,b,t='',l='',r='')=>frame(h,b,t||'Team Building',l||r?foot(l,r):'')
-scene('P01','AC Digital Playground','21명의 이름이 섞인 뒤 세 팀이 자동으로 공개됩니다.')
+const tf=(h,b,t='',l='',r='',cls='')=>frame(h,b,t||'Team Building',l||r?foot(l,r):'',cls)
+scene('P01','AC Digital Playground','참여자 이름이 섞인 뒤 세 팀이 자동으로 공개됩니다.')
 step('2부 시작',poster('part2','Team Building · 2026년의 엔딩 크레딧'),'Part 2 · Team Building','2026년의 엔딩 크레딧')
 step('팀 섞기',tf('오늘, 누구와 한 팀일까요?',''),'내 팀 확인',[],{kind:'seat'})
 scene('P02','우리 팀의 공통점','모두에게 해당하는 질문 하나를 찾아 팀 이름을 정해 주세요. 각 팀은 1분씩 이름의 유래를 들려주세요.')
-const common='일곱 명 모두가 “저도요”라고 답할 수 있는 질문은?'
-step('팀명 접수',tf('01 · Meet the Cast',hero('우리 팀의 공통점','일곱 명 모두가 “저도요”라고<br>답할 수 있는 질문은?','공통점으로 팀 이름을 지어 주세요.',0),'07:00','한마디 1분　·　공통점 찾기 5분　·　팀명 등록 1분'),common,'요즘 자주 하는 말을 한마디씩 나누고 공통점으로 팀 이름을 정해 주세요.',{kind:'team',seconds:420})
+const common='팀원 모두가 “저도요”라고 답할 수 있는 질문은?'
+step('팀명 접수',tf('01 · Meet the Cast',hero('우리 팀의 공통점','팀원 모두가 “저도요”라고<br>답할 수 있는 질문은?','공통점으로 팀 이름을 지어 주세요.',0),'07:00','한마디 1분　·　공통점 찾기 5분　·　팀명 등록 1분'),common,'요즘 자주 하는 말을 한마디씩 나누고 공통점으로 팀 이름을 정해 주세요.',{kind:'team',seconds:420})
 result('마감 및 팀 소개')
 scene('P03','Who Am I?','한 사람씩 답을 고릅니다. 정답자마다 소속 팀에 1점입니다.')
 config.who.forEach(({question,choices,answer,hints,example,photo},i)=>{
@@ -102,7 +102,7 @@ DATA.quiz.forEach(({name,labels,ask,hint,nameHint,letters,summary},i)=>{
 })
 step('세 가지 서비스 돌아보기',frame(sc.name,''),'세 가지 서비스',[],{projectRecap:true})
 scene('P06','Break Time','다음 활동에는 종이 두 장과 펜이 필요해요.')
-step('중간 순위와 휴식',frame('Break Time',''),'중간 순위',[],{sub:schedule.time(125)+'에 다시 만나요. 종이 두 장과 펜을 준비해 주세요.'})
+step('중간 순위와 휴식',frame('Break Time',''),'중간 순위',[],{sub:'종이 두 장과 펜을 준비해 주세요.'})
 chapter('P06B','03','One Take, Seven Views','One Take,<br>Seven Views','같은 설명, 일곱 가지 그림',1,
  '다들 돌아오셨죠? 종이 두 장과 펜을 준비해 주세요. 제가 묘사하는 캐릭터를 각자 그려 보세요. 어떤 동물인지, 무슨 소품이 있는지 알겠으면 팀 대표가 버저를 눌러 주세요. 그림을 다 그리기 전에도 답하실 수 있어요.')
 scene('P07','같은 요청, 다른 결과물','그리면서 맞히는 캐릭터 퀴즈입니다. 대표가 버저를 누르면 동물과 소품을 듣고 판정하세요.')
@@ -115,12 +115,20 @@ DATA.sketches.forEach(({name,line},i)=>{
  step(idx+' 캐릭터 그리기',html,'어떤 동물일까요?','동물과 소품을 함께 맞혀 주세요.',{kind:'buzz',idx,read:i,ans:name,score,visual:sketchPad,answerStep:i*2+1})
  step(idx+' 캐릭터 공개',frame(sc.name,''),name,line,{result:true,idx,visual:drawing(i)})
 })
-scene('P08','7개의 단서, 하나의 정답','한 사람당 한 장씩 카드를 봅니다. 순서를 맞추면 대표가 바로 답을 제출합니다. 힌트를 실제로 열 때만 받을 수 있는 점수가 바뀝니다.')
+scene('P08','7개의 단서, 하나의 정답','팀별로 일곱 가지 단서를 모읍니다. 순서를 맞추면 대표가 바로 답을 제출합니다. 힌트를 실제로 열 때만 받을 수 있는 점수가 바뀝니다.')
 step('단서 확인과 추리',frame(sc.name,''),'내 단서',[],{kind:'clue',seconds:1080})
 result('마감 및 정답',sc.name,{kind:'solution',timer:'02:00'})
+for(const [id,game,name,desc,rule,art] of [
+ ['P08X','bingo','숫자 빙고','먼저 세 줄을 완성하는 팀이 승리합니다.','1~50 중 25개를 골라 배치한 뒤 팀장이 차례로 번호를 선택해요.',2],
+ ['P08Y','song','노래 맞히기','듣고, 버저를 누르고, 제목을 맞혀 보세요.','팀 대표가 버저를 누른 뒤 노래 제목을 말해 주세요.',1]
+]){
+ scene(id,name)
+ const points=game==='bingo'?'승리 팀 +2점':'한 곡당 +1점'
+ step('보너스 게임 · '+name,tf('Bonus Game',hero('Team Building',name,desc,art),points,rule,'','bonusIntro'),name,desc,{kind:'bonusIntro',game,art,sub:rule+' '+points})
+}
 chapter('P08B','04','End Credits','End<br>Credits','올해도 여러분 덕분에',3,
  '이제 오늘의 엔딩 크레딧을 올릴 시간입니다. 휴대폰을 잠시 내려놓고 우리 팀에서 꼭 다시 떠올리고 싶은 장면 하나를 골라 보세요.')
-scene('P09','팀 시상','다섯 게임의 합계로 종합 1위 팀에 상품을 드립니다.')
+scene('P09','팀 시상','다섯 게임과 진행한 보너스 게임의 합계로 종합 1위 팀에 상품을 드립니다.')
 step('세 팀의 순간',frame(sc.name,''),'함께한 순간')
 step('순위와 종목별 점수',frame(sc.name,''),'최종 순위')
 scene('P10','세 팀이 여는 편지','A, B, C팀의 대표가 한 줄씩 열어 주세요. 세 분의 매니저가 차례로 읽습니다.')
