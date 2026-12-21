@@ -4,17 +4,19 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
 const config=require('../event.sample.json')
 const {initial,createRoom}=require('../server/room')
+const {bingoLeaders}=require('../server/teams')
+const simulated=conf=>initial(conf,true)
 const {launch}=require('../server/main')
 const room=createRoom(config)
 const views=require('../server/views')(room,['http://127.0.0.1:8000/m'],'demo')
 const view=(s,a)=>views.forActor(s,a,views.status(s,0),new Set(),0)
 const act=(s,a,type,params={},now=10000)=>room.act(s,a,{epoch:s.epoch,type,...params},now)
 const go=(s,id,step=0)=>act(s,'H','move',{id,step,confirm:true})
-test('42 scenes × 119 total stages × 3 roles render. Public endpoints never include participant credentials',()=>{
- assert.equal(room.index.length,42)
+test('44 scenes × 120 total stages × 3 roles render. Public endpoints never include participant credentials',()=>{
+ assert.equal(room.index.length,44)
  let steps=0
  for(let o of room.index)for(let k=0;k<o.steps.length;k++){
-  let s=initial(config);go(s,o.id,k)
+  let s=simulated(config);go(s,o.id,k)
   if(o.id==='T09'&&k>1){
    go(s,'T09',1);act(s,0,'answer',{pick:2});go(s,'T09',k)
   }
@@ -37,10 +39,10 @@ test('42 scenes × 119 total stages × 3 roles render. Public endpoints never in
   }
   steps++
  }
- assert.equal(steps,119)
+ assert.equal(steps,120)
 })
 test('answers are unique, the final tally appears on close, a stale action cannot advance or answer a new round',()=>{
- const s=initial(config);go(s,'T09',1)
+ const s=simulated(config);go(s,'T09',1)
  for(let i=0;i<21;i++)act(s,i,'answer',{pick:i%6})
  act(s,1,'answer',{pick:0})
  assert.equal(view(s,'H').answers.length,21)
@@ -65,26 +67,33 @@ test('answers are unique, the final tally appears on close, a stale action canno
  assert.equal(view(s,0).detail[0][1],'5명 · 24%')
  go(s,'T09',1);assert.equal(view(s,0).open,true)
 })
-test('anonymous questions require approval. Notes and author identity stay private',()=>{
- const s=initial(config);go(s,'T01')
+test('Questions immediately visible and votable, anonymous on the entire Q&A wall',()=>{
+ const s=simulated(config);go(s,'T01')
  act(s,1,'ask',{value:'<em>question</em>'})
  const key=s.questions[0].id
- assert.equal(view(s,0).questions.length,0)
+ s.questions[0].note='private note'
+ assert.equal(view(s,0).questions.length,1)
  assert(!('pid' in view(s,'H').questions[0]))
- assert.throws(()=>act(s,0,'like',{key}))
- go(s,'T17')
- assert.throws(()=>act(s,'H','question',{key,action:'show'}))
- act(s,'H','question',{key,action:'approved'})
  act(s,0,'like',{key});assert.equal(view(s,2).questions[0].count,1)
  act(s,0,'like',{key});assert.equal(view(s,2).questions[0].count,0)
- act(s,'H','question',{key,action:'show'})
- act(s,'H','answerNote',{key,value:'private note'})
- assert.match(view(s,'S').html,/&lt;em&gt;/);assert.doesNotMatch(JSON.stringify(view(s,1)),/private note/)
- act(s,'H','question',{key,action:'done'});assert.doesNotMatch(view(s,'S').html,/&lt;em&gt;/)
- act(s,'H','qaClose');assert.throws(()=>act(s,1,'ask',{value:'closed'}))
+ for(let i=0;i<9;i++)act(s,i,'ask',{value:'질문'+i+'가'.repeat(176)})
+ act(s,0,'like',{key:s.questions[5].id})
+ go(s,'T17')
+ const html=view(s,'S').html
+ assert.match(html,/&lt;em&gt;/)
+ assert.equal((html.match(/data-question-page=/g)||[]).length,10)
+ assert(html.indexOf('질문4')<html.indexOf('&lt;em&gt;'))
+ assert(!html.includes('<em>question'))
+ for(const v of [view(s,'S'),view(s,1),view(s,'H')]){
+  assert(!JSON.stringify(v.questions||[]).includes('private note'))
+  assert(!v.html.includes('연습02'))
+ }
+ assert.equal(view(s,3).questions.length,10)
+ assert.throws(()=>act(s,'H','question',{key,action:'hidden'}))
+ go(s,'T18');assert.throws(()=>act(s,1,'ask',{value:'closed'}))
 })
 test('Who Am I? keeps six stories and three photos. Each of 21 players can score for their team',()=>{
- const s=initial(config)
+ const s=simulated(config)
  assert.equal(config.who.filter(item=>item.hints).length,6)
  for(const q of [3,4,5]){
   go(s,'P03',q*2)
@@ -145,11 +154,11 @@ test('Approved photos are private to preview or the current question and answer,
   }
  }finally{app?.close();if(fs.existsSync(file))fs.unlinkSync(file);fs.rmdirSync(photoDir)}
 })
-test('Project clues reveal in order, only three services score, recap leads to break',()=>{
- const names=['Saturn','K-SOX','SARA'],s=initial(config)
- assert.equal(room.map.P05.steps.length,13)
+test('Project clues reveal in order, only three services score, last answer leads directly to break',()=>{
+ const names=['Saturn','K-SOX','SARA'],s=simulated(config)
+ assert.equal(room.map.P05.steps.length,12)
  names.forEach((name,q)=>{
-  const fresh=initial(config)
+  const fresh=simulated(config)
   for(let i=0;i<3;i++){
    go(fresh,'P05',4*q+i)
    const mobile=view(fresh,0),stage=view(fresh,'S')
@@ -172,13 +181,18 @@ test('Project clues reveal in order, only three services score, recap leads to b
  assert.throws(()=>act(s,'H','correct',{id:'P05',q:3,team:0,points:6,reason:'removed'}))
  s.scores['P05-3']=[6,0,0]
  assert.equal(room.board(s)[0].points[2],12)
- s.step=16
- assert(room.upgrade(s));assert.equal(s.step,12)
- for(const name of names)assert(view(s,'S').html.includes(name))
+ assert.throws(()=>go(s,'P05',12))
+ for(const removed of [12,16]){
+  s.step=removed
+  assert(room.upgrade(s));assert.equal(s.step,11)
+  assert(view(s,'S').html.includes('SARA'))
+  assert(!view(s,'S').html.includes('Saturn'))
+ }
  act(s,'S','slide',{dir:1});assert.equal(s.id,'P06')
+ act(s,'S','slide',{dir:-1,confirm:true});assert.equal(s.id,'P05');assert.equal(s.step,11)
 })
-test('Hints wait for the presenter even if every team misses or the buzzer expires',()=>{
- const s=initial(config);go(s,'P05')
+test('Hints wait for the presenter even if every team misses',()=>{
+ const s=simulated(config);go(s,'P05')
  for(let k=0;k<3;k++){
   assert.equal(s.step,k);assert.equal(s.until,0)
   assert.equal(room.tick(s,100000),false)
@@ -187,8 +201,9 @@ test('Hints wait for the presenter even if every team misses or the buzzer expir
   for(const rep of s.rep){
    act(s,rep,'buzz')
    assert.throws(()=>go(s,'P05',k+1))
-   if(k===1)room.tick(s,15000)
-   else act(s,'H','judge',{ok:false})
+   assert.equal(room.tick(s,86410000),false)
+   assert.equal(view(s,'S').buzzTeam,s.players[rep].team)
+   act(s,'H','judge',{ok:false},86410001)
   }
   assert.equal(room.tick(s,300000),false)
   assert.equal(s.step,k);assert(s.rep.every(id=>!view(s,id).canSend))
@@ -200,24 +215,28 @@ test('Hints wait for the presenter even if every team misses or the buzzer expir
  s.step=1;s.until=25000;s.left=123
  assert(room.upgrade(s));assert.equal(s.step,1);assert(!s.until&&!s.left)
 })
-test('first buzzer wins, only reps can press, pause and timeout, no duplicate scoring',()=>{
- const s=initial(config);go(s,'P05')
+test('first buzzer wins, only reps can press, pause without a judgement deadline, no duplicate scoring',()=>{
+ const s=simulated(config);go(s,'P05')
  const [a,b,c]=s.rep,member=s.players.find(p=>p.team===0&&p.id!==a).id
  assert.throws(()=>act(s,member,'buzz'));act(s,a,'buzz');assert.throws(()=>act(s,b,'buzz'))
  act(s,'H','pause',{},11000);assert.equal(room.tick(s,30000),false)
  act(s,'H','pause',{},30000)
- assert.equal(room.tick(s,33999),false);assert.equal(room.tick(s,34000),true)
+ assert.equal(room.due(s,86430000),false);assert.equal(room.tick(s,86430000),false)
+ assert.equal(view(s,'H').buzzTeam,0)
+ assert.throws(()=>act(s,c,'buzz'))
+ act(s,'H','judge',{ok:false},86430000)
  assert.throws(()=>act(s,a,'buzz'))
  act(s,c,'buzz');act(s,'H','judge',{ok:true})
  assert.throws(()=>act(s,'H','judge',{ok:true}))
  assert.deepEqual(s.scores['P05-0'],[0,0,6])
  go(s,'P05',1);assert.equal(view(s,a).canSend,false)
 })
-test('timed voting, representative replacement, team-scoped puzzle and letter',()=>{
- const s=initial(config)
+test('host-decided voting, representative replacement, team-scoped puzzle and letter',()=>{
+ const s=simulated(config)
  go(s,'P04')
  act(s,s.rep[0],'answer',{pick:1});assert.throws(()=>act(s,s.rep[0],'answer',{pick:0}))
- room.tick(s,25000);assert(!view(s,'S').open)
+ assert(!room.tick(s,25000));assert(view(s,'S').open)
+ act(s,'H','close');assert(view(s,'S').waiting);act(s,'H','directorChoice',{pick:1})
  assert.equal(s.step,1);assert(view(s,'S').result);assert.equal(s.scores['P04-0'][0],1)
  go(s,'P08');act(s,'H','unlock');act(s,'H','unlock')
  let cards=new Set(Array.from({length:21},(_,i)=>view(s,i).card.join(' ')));assert.equal(cards.size,21)
@@ -246,7 +265,7 @@ test('HTTP sessions, SSE role restrictions, 3 clients racing, same session after
  try{
   for(let name of ['/server/content.js','/event.sample.json','/public/../server/room.js','/data/event.sqlite'])assert.equal((await fetch(app.origin+name)).status,404)
   const h=await login({role:'H'}),snapshot=await live('H',h)
-  assert(!('pin' in snapshot.roster[0]))
+  assert.deepEqual(snapshot.roster,[])
   const clients=await Promise.all([0,7,14].map(i=>login({role:'M',name:'참여'+i})))
   assert.equal((await post('/session',{role:'M',name:'참여0'})).status,400)
   assert.equal((await post('/session',{role:'M',name:'   '})).status,400)
@@ -258,11 +277,8 @@ test('HTTP sessions, SSE role restrictions, 3 clients racing, same session after
   assert.equal((await post('/action',move,h)).status,200)
    for(const [i,cookie] of clients.entries()){
     const mine=await live('M',cookie)
-    assert(mine.pickName)
-    const rosterNow=(await live('H',h)).roster
-    const target=rosterNow.find(r=>r.team===i&&r.rep)
-    const member=mine.nameOptions.find(o=>o.name===target.member).index
-    assert.equal((await post('/action',{role:'M',epoch:1,type:'identify',member},cookie)).status,200)
+    assert(!('nameOptions' in mine||'pickName' in mine))
+    assert(mine.rep&&mine.me.startsWith('참여'))
    }
    const r=await Promise.all(clients.map(c=>post('/action',{role:'M',epoch:1,type:'buzz'},c)))
   assert.equal(r.filter(x=>x.ok).length,1)
@@ -304,7 +320,7 @@ test('24 simultaneous mobile SSE streams receive the same closed and published t
  const limit=setTimeout(()=>{for(const reader of streams)reader.cancel()},12000)
  try{
   const h=await session({role:'H'}),host=await stream('H',h),screen=await stream('S',await session({role:'S'}))
-  const {roster}=await host(()=>true)
+  const roster=config.roster.map((_,id)=>({id}))
   const cookies=await Promise.all(roster.map(r=>session({role:'M',name:'시험'+r.id})))
   for(let i=0;i<3;i++)cookies.push(await session({role:'M',name:'추가참석'+i}))
   const clients=await Promise.all(cookies.map(cookie=>stream('M',cookie)))
@@ -326,7 +342,7 @@ test('24 simultaneous mobile SSE streams receive the same closed and published t
 })
 
 test('screen moves one step only, honours pauses and asks before closing, revealing or finishing',()=>{
- const s=initial(config)
+ const s=simulated(config)
  const slide=(dir,confirm=false)=>act(s,'S','slide',{dir,confirm})
  assert.throws(()=>slide(-1));assert.throws(()=>slide(3))
  for(let type of ['approve','pause','rep','correct','move','open','judge'])assert.throws(()=>act(s,'S',type))
@@ -340,7 +356,9 @@ test('screen moves one step only, honours pauses and asks before closing, reveal
  slide(1,true);assert.equal(s.step,2);assert(!room.round(s).open);assert(view(s,'S').result)
  assert.equal(view(s,'S').nav.forward,'')
  slide(1);assert.equal(s.id,'T10')
- go(s,'P04',0);assert.throws(()=>slide(1));slide(1,true);assert(view(s,'S').result)
+ go(s,'P04',0);assert.throws(()=>slide(1));slide(1,true)
+ assert(!view(s,'S').result);assert.equal(view(s,'S').nav.forward,null);assert.throws(()=>slide(1,true))
+ act(s,'H','directorChoice',{pick:0});assert(view(s,'S').result)
  assert.equal(s.step,1);assert.match(view(s,'S').html,/상무님의 선택/)
  go(s,'P05');act(s,s.rep[0],'buzz');assert.throws(()=>slide(1,true));act(s,'H','judge',{ok:true})
  assert.equal(s.step,3);assert(view(s,'S').result)
@@ -355,15 +373,15 @@ test('nickname seats keep team and identity when renamed and resolve duplicate n
  assert.throws(()=>join(s,'    ',null))
  assert.throws(()=>join(s,'가'.repeat(13),null))
  assert.equal(join(s,'나무',me.id).token,session)
- assert.equal(join(s,'마루',null).team,1)
- assert.equal(join(s,'Air',null).team,2)
+ assert.equal(join(s,'마루',null).team,null)
+ assert.equal(join(s,'Air',null).team,null)
  assert.throws(()=>join(s,' AIR ',null))
  go(s,'T01');assert.throws(()=>join(s,'다른 닉네임',me.id))
 })
 
 test('the overview leads into Town Hall with a single schedule and a later project reveal',()=>{
  const schedule=require('../server/schedule')
- const s=initial(config),slide=()=>act(s,'S','slide',{dir:1})
+ const s=simulated(config),slide=()=>act(s,'S','slide',{dir:1})
  assert.deepEqual(room.index.filter(o=>o.section).map(o=>o.id),['T01','T02B','T08B','T11B','T16B','P01','P02','P03B','P06B','P08X','P08B'])
  slide();slide()
  assert.equal(s.id,'OP')
@@ -396,7 +414,7 @@ test('the overview leads into Town Hall with a single schedule and a later proje
  go(s,'P13');assert.match(view(s,'H').script.say,/매니저 세 분[\s\S]*고생 많으셨습니다[\s\S]*사진/)
 })
 test('the countdown uses Korea time and the highlights follow v4',()=>{
- const s=initial(config);go(s,'IN',1)
+ const s=simulated(config);go(s,'IN',1)
  assert.equal(view(s,0).startsAt,Date.parse(process.env.WORKSHOP_HOUR==='13'?'2026-12-22T04:00Z':'2026-12-22T05:00Z'))
  assert.match(view(s,'S').html,/data-start/)
  assert.ok(view(s,'S').html.includes(require('../server/schedule').time(0)))
@@ -415,7 +433,7 @@ test('the countdown uses Korea time and the highlights follow v4',()=>{
  go(s,'T15',1);assert.equal(view(s,0).detail.length,3)
 })
 test('the business report example links planning to verification and the Tech Talk pitch',()=>{
- const s=initial(config)
+ const s=simulated(config)
  go(s,'T06')
  for(const name of ['NPL 플랫폼','BPO Management']){
   assert(view(s,'H').script.say.includes(name))
@@ -456,7 +474,7 @@ test('the business report example links planning to verification and the Tech Ta
  assert.match(view(s,'H').script.say,/범위가 보다 넓어졌으면/)
 })
 test('rehearsal revisions remain in the talk without leaking private text or transcript asides',()=>{
- const s=initial(config)
+ const s=simulated(config)
  const h=require('../server/hall.json')
  for(const o of room.index.filter(o=>o.id==='OP'||o.id.startsWith('T'))){
   assert.equal(h.talks[o.id].length,o.steps.length)
@@ -473,7 +491,7 @@ test('rehearsal revisions remain in the talk without leaking private text or tra
  go(s,'T16');assert.match(view(s,'H').script.say,/세 가지/)
 })
 test('retired T15 steps reopen at Tech Talk without changing live votes',()=>{
- const s=initial(config)
+ const s=simulated(config)
  go(s,'T09',1);act(s,0,'answer',{pick:2});act(s,'H','close')
  go(s,'T15');s.step=4
  const tally=JSON.stringify(s.polls)
@@ -482,9 +500,9 @@ test('retired T15 steps reopen at Tech Talk without changing live votes',()=>{
  assert.match(view(s,'H').script.say,/테크톡/)
 })
 test('Town Hall agenda, dividers and Saturn dialogue agree across the three views',()=>{
- const s=initial(config)
+ const s=simulated(config)
  go(s,'T01')
- assert.match(view(s,'S').html,/town-01\.png.*alt="01".*Town<br>Hall/)
+ assert.match(view(s,'S').html,/town-01\.webp.*alt="01".*Town<br>Hall/)
  go(s,'T02')
  const chapters=room.index.filter(o=>o.chapter&&o.id.startsWith('T'))
  assert.deepEqual(view(s,0).detail,chapters.map(o=>[o.section.label,o.name]))
@@ -509,7 +527,7 @@ test('Town Hall agenda, dividers and Saturn dialogue agree across the three view
 })
 test('saved v4 T09 review and old published state resume as the same result without losing votes',()=>{
  for(const step of [2,3]){
-  const s=initial(config);go(s,'T09',1);act(s,0,'answer',{pick:0});act(s,'H','close')
+  const s=simulated(config);go(s,'T09',1);act(s,0,'answer',{pick:0});act(s,'H','close')
   s.step=step;room.round(s).published=step===3
   assert(room.upgrade(s));assert.equal(s.step,2)
   assert.equal(view(s,0).detail[0][1],'1명 · 100%')
@@ -517,7 +535,7 @@ test('saved v4 T09 review and old published state resume as the same result with
  }
 })
 test('empty vote bypasses results. Ties and low engagement get appropriate presenter copy',()=>{
- const s=initial(config);go(s,'T09',1)
+ const s=simulated(config);go(s,'T09',1)
  act(s,'H','close');assert.equal(s.id,'T10')
  act(s,'S','slide',{dir:-1});assert.equal(s.id,'T09');assert.equal(s.step,0)
  go(s,'T09',1)
@@ -526,17 +544,19 @@ test('empty vote bypasses results. Ties and low engagement get appropriate prese
  assert.match(view(s,'H').script.say,/6명이.*각각 3표로 공동 1위/)
  go(s,'T09',1);for(let i=0;i<5;i++)act(s,i,'answer',{pick:5})
  act(s,'H','close');assert.equal(s.step,2);assert.match(view(s,'H').script.say,/6명 중 5명이 .*체감/)
- const solo=initial(config);go(solo,'T09',1);act(solo,0,'answer',{pick:3});act(solo,'H','close')
+ const solo=simulated(config);go(solo,'T09',1);act(solo,0,'answer',{pick:3});act(solo,'H','close')
  assert.match(view(solo,'H').script.say,/1명 중 1명이 ‘검토와 테스트’/)
 })
-test('break waits at zero and conceals teams until team reveal',()=>{
- const s=initial(config);go(s,'B01')
- assert.equal(s.until,610000)
- assert.equal(view(s,0).qa,false);assert(!view(s,0).members)
- room.tick(s,s.until);assert.equal(s.until,0);assert.equal(s.id,'B01')
+test('T18 leads to the countdown on P01, waits at zero and conceals teams until reveal',()=>{
+ const s=simulated(config);go(s,'T18')
+ assert(!room.map.B01)
  assert.throws(()=>act(s,'S','slide',{dir:1}))
  act(s,'S','slide',{dir:1,confirm:true})
- assert.equal(s.id,'P01');assert(!view(s,0).members)
+ assert.equal(s.until,610000)
+ assert.equal(view(s,0).qa,false);assert(!view(s,0).members)
+ assert.match(view(s,'S').html,/part2.webp[^]*2부 시작[^]*data-break/)
+ room.tick(s,s.until);assert.equal(s.until,0);assert.equal(s.id,'P01')
+ assert.equal(s.step,0);assert(!view(s,0).members)
  assert.deepEqual(room.map.P01.steps.map(x=>x.title),['2부 시작','팀 섞기'])
  act(s,'S','slide',{dir:1});assert.equal(s.step,1)
  const deadline=s.until
@@ -556,15 +576,15 @@ test('break waits at zero and conceals teams until team reveal',()=>{
  act(s,'S','slide',{dir:1});assert.equal(s.id,'P02')
  assert.equal(room.index.filter(x=>x.chapter).length,7)
  for(const o of room.index.filter(x=>x.chapter)){
-  const sample=initial(config);go(sample,o.id)
+  const sample=simulated(config);go(sample,o.id)
   assert.equal(sample.until,0)
   assert(!view(sample,0).canSend)
  }
 })
-test('all standard answer screens are timed and transition to review or results at expiry, even after a pause and extension',()=>{
+test('timed answer screens keep their own deadlines and transition to review or results at expiry, even after a pause and extension',()=>{
  for(const o of room.index)for(const [step,x] of room.map[o.id].steps.entries()){
-  if(!['poll','team','who','vote','draw','clue'].includes(x.kind))continue
-  const s=initial(config);go(s,o.id,step)
+  if(!['poll','team','who','draw','clue'].includes(x.kind))continue
+  const s=simulated(config);go(s,o.id,step)
   if(x.kind==='poll')act(s,0,'answer',{pick:2})
   const old=s.epoch,deadline=s.until;assert(deadline>10000)
   act(s,'H','extend');assert.equal(s.until,deadline+30000)
@@ -578,7 +598,7 @@ test('all standard answer screens are timed and transition to review or results 
  }
 })
 test('puzzle shares one deadline and staged hint permissions, quiz result combines score and answers',()=>{
- const s=initial(config);go(s,'P08');const end=s.until
+ const s=simulated(config);go(s,'P08');const end=s.until
  for(const [i,seconds] of [420,300,180].entries()){
   room.tick(s,end-seconds*1000);assert.equal(s.phase,i+1);assert.equal(s.until,end);assert.equal(s.step,0)
  }
@@ -589,18 +609,18 @@ test('puzzle shares one deadline and staged hint permissions, quiz result combin
  go(s,'P03',2);assert.equal(view(s,'H').answers.length,0)
 })
 test('safe upgrade of the original deck preserves a previously unapproved word and scored rounds',()=>{
- const s=initial(config);delete s.version;s.id='T02';s.step=2
+ const s=simulated(config);delete s.version;s.id='T02';s.step=2
  s.polls['T02-0']={answers:{0:{value:'첫걸음',pid:0,kind:'word'}},approved:[],published:true,open:false}
  assert(room.upgrade(s));assert.equal(s.step,0);assert.doesNotMatch(view(s,'S').html,/첫걸음/);assert.equal(s.legacyPolls['T02-0'].answers[0].value,'첫걸음')
  assert(!room.upgrade(s))
  for(const id of ['T02B','T09B','T12B','T18B']){
-  const old=initial(config);old.version=2;old.id=id;old.polls['T09-0']={answers:{1:{kind:'share',value:'legacy'}}}
+  const old=simulated(config);old.version=2;old.id=id;old.polls['T09-0']={answers:{1:{kind:'share',value:'legacy'}}}
   room.upgrade(old);assert(room.map[old.id]);assert(!room.hasVotes(old));assert.doesNotMatch(JSON.stringify(view(old,0)),/legacy/)
  }
  delete s.version;s.id='P04';s.step=14;s.scores['P04-4']=[4,1,3]
  room.upgrade(s);assert.equal(s.step,9);assert.deepEqual(s.scores['P04-4'],[4,1,3])
 })
-test('practice simulation uses the game rules for every round, supports replay, and never advances on the 21st ballot',()=>{
+test('practice simulation uses the game rules for every round, supports replay, and only closes predictions on the 21st ballot',()=>{
  const sim=require('../server/practice')('http://127.0.0.1')
  const host=()=>sim.snapshot('H')
  let now=10000
@@ -626,7 +646,10 @@ test('practice simulation uses the game rules for every round, supports replay, 
   run('fill')
   if(['poll','vote','team','who','draw','tally'].includes(x.kind)){
    assert.equal(host().answers.length,room.reps.includes(x.kind)?3:21)
-   assert(host().complete)
+   if(x.kind==='vote'){
+    assert(host().waiting);assert(!host().result);assert.equal(host().live,undefined)
+    run('directorChoice',{pick:0});assert(host().result)
+   }else assert(host().complete)
   }
   if(x.kind==='qa')assert.equal(host().questions.length,3)
   if(x.kind==='buzz'){assert.notEqual(host().buzzTeam,undefined);run('judge',{ok:false})}
@@ -636,34 +659,32 @@ test('practice simulation uses the game rules for every round, supports replay, 
  run('reset');assert.equal(host().id,'IN');assert.equal(host().questions.length,0);assert.deepEqual(host().scores,{})
 })
 
-test('21 real names shuffle once, follow nicknames across joins and do not change past or future clues',()=>{
+test('21 login nicknames shuffle without any roster selection and do not change past or future clues',()=>{
  const {join}=require('../server/room')
  const s=initial(config)
  const ids=Array.from({length:21},(_,n)=>join(s,'nick'+n,null).id)
  assert(!JSON.stringify(view(s,ids[0])).includes(config.roster[0]))
  go(s,'P01')
- for(let i=0;i<10;i++)act(s,ids[i],'identify',{member:20-i})
  assert.throws(()=>act(s,ids[10],'identify',{member:20}))
  assert(!s.drawnAt);views.preview(s,'P01',1,21);assert(!s.drawnAt)
  act(s,'S','slide',{dir:1})
  const allNames=view(s,'S').html
  assert(!allNames.includes('openingRoll')&&!allNames.includes('KSOX'))
- for(const n of config.roster)assert.equal(allNames.split(n).length,2)
+ for(const n of config.roster)assert(!allNames.includes(n))
+ for(const id of ids)assert(allNames.includes('>nick'+id+'<'))
  assert(!view(s,ids[1]).members)
  assert(!view(s,'H').dealt);assert(room.tick(s,s.until))
  const lineup=view(s,'S').html
  assert(s.drawnAt)
- for(let i=10;i<21;i++)act(s,ids[i],'identify',{member:20-i})
- assert.equal(view(s,'S').html,lineup)
- assert.equal(new Set(s.players.map(u=>u.member)).size,21)
+ const finalLineup=lineup
  for(const [i,id] of ids.entries()){
   const v=view(s,id)
-  assert.equal(v.me,config.roster[20-i])
+  assert.equal(v.me,'nick'+i)
   assert.equal(s.players[id].name,'nick'+i)
   assert(v.members.some(p=>p.name===v.me))
   assert.equal(v.members.length,7);assert.equal(v.members.filter(r=>r.rep).length,1)
  }
- go(s,'P01');go(s,'P01',1);assert(room.tick(s,s.until));assert.equal(view(s,'S').html,lineup)
+ go(s,'P01');go(s,'P01',1);assert(room.tick(s,s.until));assert.equal(view(s,'S').html,finalLineup)
  act(s,ids[0],'seat');assert(view(s,ids[0]).ready)
  act(s,'H','shuffle',{},20000);assert(!view(s,ids[0]).ready)
  assert.equal(s.drawnAt,20000);assert(!view(s,ids[0]).teamName)
@@ -676,7 +697,7 @@ test('21 real names shuffle once, follow nicknames across joins and do not chang
  go(s,'P02');go(s,'P01',1);assert.throws(()=>act(s,'H','shuffle'))
 })
 test('P01 upgrades old roster and results without reshuffling or losing seated players',()=>{
- const s=initial(config);s.id='P01';s.step=1
+ const s=simulated(config);s.id='P01';s.step=1
  assert(room.upgrade(s));assert.equal(s.step,0)
  go(s,'P01',1);assert(!room.upgrade(s));room.tick(s,s.until)
  act(s,3,'seat')
@@ -685,7 +706,7 @@ test('P01 upgrades old roster and results without reshuffling or losing seated p
  assert.equal(view(s,'S').html,lineup);assert(view(s,3).ready)
 })
 test('Who Am I? and A/B award each correct person once, and never expose the key during voting',()=>{
- const s=initial(config)
+ const s=simulated(config)
  go(s,'P03')
  const players=t=>s.players.filter(r=>r.team===t).map(r=>r.id)
  const expected=[7,4,0]
@@ -700,22 +721,24 @@ test('Who Am I? and A/B award each correct person once, and never expose the key
  go(s,'P03');assert(!view(s,players(0)[0]).canSend);go(s,'P03',1)
  assert.equal(view(s,players(0)[0]).points,7)
  assert.deepEqual(s.scores['P03-0'],expected)
- go(s,'P04');assert.deepEqual(view(s,'S').live.percent,[0,0])
+ go(s,'P04');assert.equal(view(s,'S').live,undefined)
  const first=players(2)
  for(const [i,pick] of [0,1,1].entries())act(s,first[i],'answer',{pick})
  for(const actor of ['S','H',first[0],first[5]]){
   const x=view(s,actor)
-  assert.deepEqual(x.live,{counts:[1,2],total:3,percent:[33,67]})
+  assert.equal(x.live,undefined);assert(!x.html.includes('voteTrack'))
   if(actor!=='H')assert(!JSON.stringify(x).includes(config.predictions[0].reason))
  }
  assert(!s.scores['P04-0']);assert.throws(()=>act(s,first[1],'answer',{pick:0}))
- room.tick(s,s.until);assert.deepEqual(s.scores['P04-0'],[0,0,2])
+ act(s,'H','close');assert(!s.scores['P04-0'])
+ act(s,'H','directorChoice',{pick:1});assert.deepEqual(s.scores['P04-0'],[0,0,2])
+ assert.deepEqual(view(s,'S').live.percent,[33,67])
  assert.equal(view(s,first[1]).hit,true)
- assert(view(s,'S').html.includes(config.predictions[0].reason))
+ assert(!view(s,'S').html.includes(config.predictions[0].reason))
  assert.equal(view(s,first[0]).hit,false)
 })
 test('Each drawing round is a separate representative buzzer question, answers stay hidden',()=>{
- const s=initial(config);go(s,'P07')
+ const s=simulated(config);go(s,'P07')
  assert.equal(room.map.P07.steps.length,4)
  const [a,b,c]=s.rep,member=s.players.find(p=>!s.rep.includes(p.id)).id
  assert.throws(()=>act(s,member,'buzz'));assert.throws(()=>act(s,a,'answer',{pick:7}))
@@ -727,7 +750,8 @@ test('Each drawing round is a separate representative buzzer question, answers s
  act(s,'H','rebuzz');act(s,a,'buzz');act(s,'H','judge',{ok:true})
  assert.equal(s.step,1);assert.deepEqual(s.scores['P07-0'],[7,0,0])
  assert.match(view(s,b).html,/붕어빵을 안은 햄스터/)
- go(s,'P07',2);act(s,c,'buzz');room.tick(s,15000)
+ go(s,'P07',2);act(s,c,'buzz');assert(!room.tick(s,86410000))
+ assert.equal(view(s,'H').buzzTeam,2);act(s,'H','judge',{ok:false},86410001)
  act(s,a,'buzz');act(s,'H','judge',{ok:true})
  assert.equal(s.step,3);assert.deepEqual(s.scores['P07-1'],[7,0,0])
  assert.match(view(s,'S').html,/귤을 올린 카피바라/)
@@ -735,6 +759,7 @@ test('Each drawing round is a separate representative buzzer question, answers s
  act(s,'S','slide',{dir:1,confirm:true});assert.equal(s.step,1)
  assert.deepEqual(room.board(s)[0].points,[0,0,0,14,0])
  assert.deepEqual(s.scores['P05-0'],undefined)
+ go(s,'P04');act(s,'H','close');act(s,'H','directorChoice',{pick:1})
  for(const [id,points] of Object.entries({P03:7,P04:5,P05:6,P07:7,P08:14})){
   act(s,'H','correct',{id,q:0,team:0,points,reason:'확인'})
  }
@@ -744,7 +769,7 @@ test('Each drawing round is a separate representative buzzer question, answers s
  assert.match(view(s,'H').script.say,/46점.*상품/)
 })
 test('Team representatives can submit seven digits from the very first second',()=>{
- const s=initial(config);go(s,'P08')
+ const s=simulated(config);go(s,'P08')
  assert.equal(s.phase,0)
  const other=s.players.find(p=>!s.rep.includes(p.id)).id
  assert(!view(s,other).canSend)
@@ -760,7 +785,7 @@ test('Team representatives can submit seven digits from the very first second',(
  assert.doesNotMatch(view(s,'S').html,/7319624/)
 })
 test('21 notes per page, safe focused message, removed third credit and dinner finale',()=>{
- const s=initial(config);go(s,'P11')
+ const s=simulated(config);go(s,'P11')
  assert.equal(room.map.P11.steps.length,1)
  assert.equal(view(s,1).detail.length,21)
  assert.equal((view(s,'S').html.match(/data-letter=/g)||[]).length,21)
@@ -782,7 +807,7 @@ test('21 notes per page, safe focused message, removed third credit and dinner f
 
 const bonusAct=(s,actor,type,fields={},now=11000)=>act(s,actor,type,{serial:s.bonus?.serial,...fields},now)
 test('Bonus starts only on host, freezes responses, restores time, and rejects stale commands',()=>{
- const s=initial(config)
+ const s=simulated(config)
  go(s,'T09',1);act(s,2,'answer',{pick:1})
  const before=structuredClone(s)
  assert.throws(()=>bonusAct(s,'S','bonusStart',{game:'bingo'}))
@@ -808,9 +833,9 @@ test('Bonus starts only on host, freezes responses, restores time, and rejects s
  assert.equal(view(s,'H').answers.length,2)
 })
 const numbersFrom=start=>Array.from({length:25},(_,i)=>start+i)
-const submitBoard=(s,team,numbers,ready=true,version=s.bonus.versions[team])=>bonusAct(s,s.rep[team],'bingoBoard',{team,numbers,ready,version})
+const submitBoard=(s,team,numbers,ready=true,version=s.bonus.versions[team])=>bonusAct(s,bingoLeaders(s)[team],'bingoBoard',{team,numbers,ready,version})
 test('5x5 starts empty, only the team leader can arrange 25 unique integers; other teams can edit concurrently',()=>{
- const s=initial(config)
+ const s=simulated(config)
  go(s,'P06');bonusAct(s,'H','bonusStart',{game:'bingo'})
  const b=s.bonus
  for(const [t,board] of b.boards.entries()){
@@ -845,7 +870,7 @@ test('5x5 starts empty, only the team leader can arrange 25 unique integers; oth
  assert.deepEqual(view(s,member).numbers,full.slice().reverse())
 })
 test('A → B → C: only the current captain can call, once, after all boards are ready',()=>{
- const s=initial(config)
+ const s=simulated(config)
  go(s,'P06');bonusAct(s,'H','bonusStart',{game:'bingo'})
  submitBoard(s,0,numbersFrom(1));submitBoard(s,1,numbersFrom(11))
  const call=(actor,number)=>bonusAct(s,actor,'bingoCall',{number})
@@ -857,7 +882,7 @@ test('A → B → C: only the current captain can call, once, after all boards a
   for(const actor of ['H','S',...s.players.map(p=>p.id)]){
    const out=view(s,actor)
    assert.equal(out.turn,t)
-   assert.equal(!!out.canCall,actor===s.rep[t])
+   assert.equal(!!out.canCall,actor===bingoLeaders(s)[t])
   }
  }
  checkTurn(0)
@@ -892,7 +917,7 @@ test('A → B → C: only the current captain can call, once, after all boards a
  checkTurn(1)
 })
 test('Changing the leader transfers the unfinished board and revokes the previous leader',()=>{
- const s=initial(config);go(s,'P06');bonusAct(s,'H','bonusStart',{game:'bingo'})
+ const s=simulated(config);go(s,'P06');bonusAct(s,'H','bonusStart',{game:'bingo'})
  const old=s.rep[0],other=s.players.find(p=>p.team===0&&p.id!==old).id
  submitBoard(s,0,[44,...Array(24).fill(null)],false)
  bonusAct(s,'H','rep',{player:other})
@@ -903,7 +928,7 @@ test('Changing the leader transfers the unfinished board and revokes the previou
  assert.equal(s.bonus.ready[0],true)
 })
 test('Bingo locks the first three lines including both diagonals; simultaneous winners get the award only once',()=>{
- const s=initial(config)
+ const s=simulated(config)
  go(s,'P08',0)
  s.lockedUntil[1]=20000
  bonusAct(s,'H','bonusStart',{game:'bingo'})
@@ -932,10 +957,10 @@ test('Bingo locks the first three lines including both diagonals; simultaneous w
  act(s,'H','correct',{id:'bingo',q:0,team:0,points:1,reason:'오류'})
  assert.equal(room.board(s)[0].t,1)
 })
-test('Song controls, first buzzer, retry, timeout and separate scoring across games',()=>{
- const s=initial(config)
+test('Song controls, first buzzer, retry, manual judgement and separate scoring across games',()=>{
+ const s=simulated(config)
  go(s,'P05');act(s,s.rep[0],'buzz')
- const prior=room.round(s).buzz.until
+ const prior=structuredClone(room.round(s).buzz)
  const host=(type,fields)=>bonusAct(s,'H',type,fields)
  const buzz=i=>bonusAct(s,s.rep[i],'songBuzz')
  host('bonusStart',{game:'song'})
@@ -948,8 +973,10 @@ test('Song controls, first buzzer, retry, timeout and separate scoring across ga
  assert.throws(()=>host('songNext'))
  host('songJudge',{ok:false})
  assert.throws(()=>buzz(1))
- buzz(0);assert.equal(room.due(s,16000),true);assert(room.tick(s,16000))
- assert.throws(()=>host('songJudge',{ok:true,answer:'오류'}))
+ buzz(0);assert.equal(room.due(s,86410000),false);assert(!room.tick(s,86410000))
+ assert.equal(view(s,'S').buzzTeam,0)
+ assert.throws(()=>buzz(2))
+ bonusAct(s,'H','songJudge',{ok:false},86410001)
  assert.deepEqual(s.bonus.locked,[1,0])
  host('songPlay');buzz(1)
  host('songJudge',{ok:true,answer:'<track>'})
@@ -961,7 +988,7 @@ test('Song controls, first buzzer, retry, timeout and separate scoring across ga
  host('songReveal',{answer:'두 번째'})
  assert.equal(room.board(s)[0].total,1)
  bonusAct(s,'H','bonusEnd',{},31000)
- assert.equal(room.round(s).buzz.until,prior+20000)
+ assert.deepEqual(room.round(s).buzz,prior)
  assert.equal(view(s,'H').buzzTeam,0)
  act(s,'H','judge',{ok:false},31500)
  host('bonusStart',{game:'song'})
@@ -971,7 +998,7 @@ test('Song controls, first buzzer, retry, timeout and separate scoring across ga
 })
 test('Interrupt and resume every slide, including paused, featured and shuffled scenes',()=>{
  for(const item of room.index)for(let i=0;i<item.steps.length;i++){
-  const s=initial(config)
+  const s=simulated(config)
   if(item.id==='T09'&&i>=2){go(s,'T09',1);act(s,0,'answer',{pick:0})}
   go(s,item.id,i)
   if(s.id==='P11')act(s,'H','feature',{index:0})
@@ -998,7 +1025,7 @@ test('Opening bingo rehearsal can resume with the same boards, captain seats and
   assert.equal(p.canCall,i===1)
   assert.equal(p.team,i)
   assert.deepEqual(p.numbers,boards[i])
-  assert.deepEqual(p.members.map(m=>m.name),members[i].map(n=>config.roster[n]))
+  assert.deepEqual(p.members.map(m=>m.name),members[i].map(n=>'연습'+String(n+1).padStart(2,'0')))
  }
  practice.handle('/practice/action',{role:'H',type:'bonusEnd',epoch:h.epoch})
  assert.equal(practice.snapshot('H').id,'IN')
@@ -1027,14 +1054,15 @@ test('Practice: auto prepares other teams, keeps partial boards and never calls 
 })
 
 test('Optional bingo and song have independent skips and return to the agenda after scheduled play',()=>{
- const s=initial(config)
+ const s=simulated(config)
  const host=(type,params)=>bonusAct(s,'H',type,params)
  const start=game=>host('bonusStart',{game,scheduled:true})
  const skip=()=>act(s,'S','slide',{dir:1,confirm:true})
  go(s,'P08',1)
  const i=room.index.findIndex(o=>o.id==='P08')
- assert.deepEqual(room.index.slice(i,i+4).map(o=>o.id),['P08','P08X','P08Y','P08B'])
+ assert.deepEqual(room.index.slice(i,i+5).map(o=>o.id),['P08','P08S','P08X','P08Y','P08B'])
  assert.throws(()=>start('bingo'))
+ skip();assert.equal(s.id,'P08S');assert(view(s,'S').recap)
  skip();assert.equal(view(s,'H').game,'bingo')
  assert.throws(()=>start('song'))
  assert.throws(()=>act(s,'S','slide',{dir:1}),/건너/)
@@ -1061,33 +1089,34 @@ test('Optional bingo and song have independent skips and return to the agenda af
 })
 test('Host minutes start relative to each break, survive pause, and never advance the room',()=>{
  const now=Date.parse('2026-12-22T14:57:00+09:00')
- const s=initial({...config,mode:'본행사'})
- for(const [id,minutes] of [['B01',7],['P06',12]]){
+ const s=simulated({...config,mode:'본행사'})
+ for(const [id,minutes] of [['P01',7],['P06',12]]){
   const previous=s.id
   for(const bad of [0,0.5,181,'9',null]){
    assert.throws(()=>act(s,'H','move',{id,step:0,minutes:bad},now))
    assert.equal(s.id,previous)
   }
   act(s,'H','move',{id,step:0,minutes},now)
-  const clock=id==='B01'?'15:04':'15:09'
+  const clock=id==='P01'?'15:04':'15:09'
   assert.equal(s.until,now+minutes*60000)
   assert.equal(view(s,'H').breaks[id],minutes)
-  assert.match(view(s,'S').html,new RegExp(minutes+'분 휴식 · '+clock))
+  assert.match(view(s,'S').html,new RegExp(id==='P01'?clock+' 시작 예정':minutes+'분 휴식 · '+clock))
   assert(view(s,0).detail.includes(clock))
-  assert(view(s,'H').script.say.includes(clock))
+  if(id==='P06')assert(view(s,'H').script.say.includes(clock))
   for(const actor of ['S',0])assert.throws(()=>act(s,actor,'breakTime',{minutes:2},now))
   act(s,'H','pause',{},now+1000);assert.equal(s.left,minutes*60000-1000)
   act(s,'H','pause',{},now+61000);assert.equal(s.until,now+(minutes+1)*60000)
   act(s,'H','breakTime',{minutes:3},now+120000)
   assert.equal(s.until,now+300000)
-  assert.match(view(s,'S').html,/3분 휴식 · 15:02/)
+  assert.match(view(s,'S').html,id==='P01'?/15:02 시작 예정/:/3분 휴식 · 15:02/)
   assert(room.tick(s,s.until));assert.equal(s.until,0);assert.equal(s.id,id)
  }
  go(s,'T18');assert.throws(()=>act(s,'H','breakTime',{minutes:10}))
 })
 test('A late drawing judgement cannot award the next team',()=>{
- const s=initial(config);go(s,'P07')
- act(s,s.rep[0],'buzz');room.tick(s,15000)
+ const s=simulated(config);go(s,'P07')
+ act(s,s.rep[0],'buzz');assert(!room.tick(s,15000))
+ act(s,'H','judge',{ok:false,team:0},15050)
  act(s,s.rep[1],'buzz',{},15100)
  assert.throws(()=>act(s,'H','judge',{ok:true,team:0},15150),/답변 팀/)
  assert.equal(view(s,'H').buzzTeam,1)
@@ -1117,25 +1146,21 @@ test('A completed rehearsal retains its teams and bonus score when the next sche
  assert.deepEqual(host().scores,{...scores,'song-1':[0,0,1]})
 })
 
-test('Open registration balances large teams, reserves the named seats and keeps seven distinct clues',()=>{
+test('Open registration balances large teams, displays only nicknames and keeps seven distinct clues',()=>{
  const {join}=require('../server/room')
  const s=initial(config),ids=[]
  for(let n=0;n<58;n++)ids.push(join(s,'입장자'+n,null).id)
  go(s,'P01')
- // A guest can arrive before a rostered member. A later arrival can still claim that real name.
- act(s,ids[0],'identify',{guest:true})
- for(let i=0;i<config.roster.length;i++)act(s,ids[57-i],'identify',{member:i})
- for(const id of ids)if(!s.players[id].linked)act(s,id,'identify',{guest:true})
  assert.equal(s.players.length,58)
  assert.equal(new Set(s.players.map(p=>p.member??p.id)).size,58)
  assert.equal(view(s,ids[0]).me,'입장자0')
- assert.equal(view(s,ids[57]).me,config.roster[0])
+ assert.equal(view(s,ids[57]).me,'입장자57')
  go(s,'P01',1);room.tick(s,s.until)
  assert.equal((view(s,'S').html.match(/data-member=/g)||[]).length,58)
  const prior=s.players.map(p=>[p.team,p.seat,p.card])
  const sizes=()=>[0,1,2].map(t=>s.players.filter(p=>p.team===t).length)
  assert.deepEqual(sizes(),[20,19,19])
- for(let n=58;n<61;n++)ids.push(join(s,'입장자'+n,null).id)
+ for(let n=58;n<61;n++){ids.push(join(s,'입장자'+n,null).id)}
  assert.deepEqual(sizes(),[21,20,20])
  assert.deepEqual(s.players.slice(0,58).map(p=>[p.team,p.seat,p.card]),prior)
  for(const team of [0,1,2]){
@@ -1159,13 +1184,12 @@ test('An early unlisted guest can join even before the roster is full, including
  const {join}=require('../server/room')
  const s=initial(config),g=join(s,'신규참석',null)
  act(s,'H','bonusStart',{game:'bingo'})
- act(s,g.id,'identify',{guest:true})
- assert.equal(s.players.length,22)
+ assert.equal(s.players.length,1)
  assert(view(s,g.id).team!=null)
  const real=join(s,'늦은참석',null)
- assert.equal(view(s,real.id).nameOptions.length,21)
- act(s,real.id,'identify',{member:0})
- assert.equal(view(s,real.id).me,config.roster[0])
+ assert(!('nameOptions' in view(s,real.id)))
+ assert.equal(view(s,real.id).me,'늦은참석')
+ assert.equal(view(s,real.id).team,1)
  assert.equal(view(s,g.id).me,'신규참석')
  assert.throws(()=>act(s,g.id,'identify',{guest:true}))
 })
@@ -1190,7 +1214,7 @@ test('Host reset requires confirmation, works while paused or in a bonus, and cl
  const clean={...s}
  for(const field of ['control','screen','epoch','players'])delete clean[field]
  assert.deepEqual(clean,expected)
- assert(s.players.length===21&&s.players.every(p=>!p.name&&!p.token&&!p.ready&&!p.linked))
+ assert.equal(s.players.length,0)
  assert.notEqual(join(s,'다시참여',null).token,token)
 })
 test('External host and screen need no code. Reset invalidates old mobile cookies and persists in SQLite',async()=>{

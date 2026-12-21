@@ -8,7 +8,7 @@
 .drawGrid section{display:grid;grid-template-columns:155px repeat(7,minmax(0,1fr));gap:13px;align-items:center}
 .teamKey,.nameTile{position:relative;height:147px;display:flex;align-items:center;justify-content:center}
 .teamKey{align-items:baseline;padding-top:110px;gap:13px;line-height:1.1}
-.teamKey::before{content:'';position:absolute;inset:0;background:url(assets/air.png) 0 0/200% 200% no-repeat}
+.teamKey::before{content:'';position:absolute;inset:0;background:url(assets/air.webp) 0 0/200% 200% no-repeat}
 .drawGrid section:nth-child(2) .teamKey::before{background-position:100% 0}
 .drawGrid section:last-child .teamKey::before{background-position:0 100%}
 .waiting .teamKey b{visibility:hidden}
@@ -61,8 +61,6 @@
 .pointsTable .winner span:first-child{background:#ffde85;color:#583b00;border-radius:32px;font-size:35px;padding:10px 0;margin-right:20px}
 .pointsTable .ball{flex:none}
 /* 참여 화면 */
-.namePicker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.phone .namePicker .secondary{padding:4px;min-height:46px;font-size:16px;white-space:normal}
 .liveLabels{display:grid;gap:5px;font-size:15px;margin-top:10px;line-height:1.4;color:#344574}
 .seatList .mrow{padding:9px 0;font-size:17px}
 .phoneTmi,.liveRatio{padding:16px 18px;background:#fff;border-radius:19px}
@@ -73,7 +71,7 @@
 .liveRatio small{text-align:center}
 /* Who Am I? · 어린 시절 사진 */
 .albumPic{display:block;object-fit:contain;aspect-ratio:1;width:568px;height:568px;background:white;border:16px solid white;border-radius:38px;box-shadow:0 18px 44px #26478f1c}
-.samplePic{background-image:url(assets/childhood-samples.png);background-size:300% 100%;background-repeat:no-repeat}
+.samplePic{background-image:url(assets/childhood-samples.webp);background-size:300% 100%;background-repeat:no-repeat}
 .photoPage .body,.albumAnswer{display:grid;grid-template-columns:568px 1fr;gap:90px;align-items:center}
 .photoPage .tmiStory>b{font-size:58px;line-height:1.23;text-wrap:balance;word-break:keep-all}
 .photoPage .tmiChoices{margin-top:38px;grid-template-columns:1fr;gap:16px}
@@ -94,7 +92,7 @@
 /* Guess the Project · 그림 세 장, 사용 예시, 이름 힌트 */
 .projectStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
 .projectStrip>div{position:relative;display:flex;flex-direction:column;align-items:center}
-.projectStrip i{display:block;width:344px;aspect-ratio:1;background:url(assets/project-panels.png) no-repeat;background-size:300% 300%;mix-blend-mode:multiply;
+.projectStrip i{display:block;width:344px;aspect-ratio:1;background:url(assets/project-panels.webp) no-repeat;background-size:300% 300%;mix-blend-mode:multiply;
  border-radius:12%;filter:brightness(1.05) contrast(1.09);
  mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent),linear-gradient(transparent,#000 5%,#000 95%,transparent);
  mask-composite:intersect}
@@ -229,3 +227,4 @@
 .compactDraw .nameTile.seated::after{top:-3px;right:2px;bottom:auto;font-size:20px}
 .compactDraw .nameTile:has(small){font-size:22px}
 .compactDraw .longName:has(small){font-size:16px}
+

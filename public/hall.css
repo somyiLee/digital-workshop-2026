@@ -265,3 +265,25 @@
 .playlist button span{white-space:normal;overflow-wrap:anywhere;text-wrap:pretty}
 .playlist .restLink{margin-top:10px;background:#f0f8fb}
 .playlist .restLink.now{background:#e6efff}
+
+.caseIcon{display:block;flex:none;width:484px;aspect-ratio:1;background:url(assets/company-cases.webp) 0 50% / 300% 100% no-repeat}
+.caseIcon1{background-position:50% 50%}
+.caseIcon2{background-position:100% 50%}
+.mBody .caseIcon{width:min(65%,240px);margin:10px auto}
+.firmCard>div{flex:1;min-width:0}
+.firmCard p{font-size:42px}
+.page.chapter.air2 h1{font-size:119px;letter-spacing:-.067em;line-height:1.07}
+.page.chapter.air2 .chapterArt .obj{right:-216px}
+.agenda li:nth-child(3){font-size:55px}
+.questionPage .body{padding:32px 0}
+.questionWall{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:20px;flex:1;min-height:0}
+.questionWall[data-batch="1"]{grid-template-columns:1fr}
+.questionWall article{min-width:0;padding:20px 29px;border-radius:26px;background:#ffffffdc;box-shadow:0 5px 18px #2e54980a;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.questionWall article[hidden]{display:none}
+.questionWall article>div{display:flex;justify-content:space-between;color:#435eb3;font-size:23px;letter-spacing:-.02em;font-weight:700}
+.questionWall article p{font-weight:650;word-break:break-all;overflow-wrap:anywhere;letter-spacing:-.035em;line-height:1.23;margin:0}
+.questionWall[data-batch="1"] article{padding:52px}
+.questionWall[data-batch="1"] article p{font-size:47px!important}
+.questionWall[data-batch="1"] article>div{font-size:31px;margin-bottom:16px}
+.questionPage .sf{font-size:26px}
+.questionWall:is([data-batch="5"],[data-batch="6"]) article{padding:12px 22px;gap:5px}

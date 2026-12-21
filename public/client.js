@@ -46,7 +46,6 @@ function clocks(){
   const value=c.closest('.coming')?'':pad(Math.floor(left/60))+':'+pad(left%60)
   if(value!==c.textContent){c.textContent=value;c.classList.toggle('urgent',left<=10&&left>0)}
  }
- for(let c of all('[data-buzz]'))c.textContent=Math.max(0,Math.ceil((v.buzzUntil-n)/1000))+'초'
  if(v.retry&&v.retry<=n){v.retry=0;if(role==='M')render()}
 }
 setInterval(clocks,250)
@@ -115,7 +114,7 @@ function receive(next){
   if(role==='S')updateSlideButtons()
 }
 function login(){
- app.innerHTML=`<form id="join"><div class="brand"><i></i>Air<span>2026 Workshop</span></div><img src="/assets/cover.png" alt="2026 Workshop"><h1>워크샵 입장</h1><p>오늘 함께 사용할 닉네임을 입력해 주세요.</p>
+ app.innerHTML=`<form id="join"><div class="brand"><i></i>Air<span>2026 Workshop</span></div><img src="/assets/cover.webp" alt="2026 Workshop"><h1>워크샵 입장</h1><p>오늘 함께 사용할 닉네임을 입력해 주세요.</p>
  <label for="nickname">닉네임</label>
  <input required id="nickname" name="name" placeholder="닉네임 입력" autocomplete="nickname" maxlength="12" enterkeyhint="go">
  <div class="joinError" role="alert" hidden></div><button class="primary">참여하기</button></form>`
@@ -167,7 +166,7 @@ function practiceTools(){
  const fill=v.kind==='buzz'?'버저 누르기':v.kind==='letter'?'한 줄 열기':v.kind==='clue'?'세 팀 풀이':v.kind==='qa'?'질문 채우기':v.kind==='seat'?'전원 착석':['who','team','draw'].includes(v.kind)?'3팀 제출':'21명 제출'
  return `<div class="hHead simTools"><strong>Air <span>발표 연습</span></strong><small>가상 21명 · 본행사와 분리</small>
  ${cta('words','한 단어 연습')}${btn('auto',icon(v.auto?'pause':'play')+' 자동 참여 '+(v.auto?'켜짐':'꺼짐'),v.auto?'autoOn':'secondary')}
- ${(v.open||v.kind==='qa')&&!v.complete&&!v.buzzUntil&&!v.paused?b('fill',fill):''}${v.repeat?b('replay','다시 연습'):''}
+ ${(v.open||v.kind==='qa')&&!v.complete&&v.buzzTeam==null&&!v.paused?b('fill',fill):''}${v.repeat?b('replay','다시 연습'):''}
  ${b('reset','처음부터')}${b('pause',icon(v.paused?'play':'pause')+(v.paused?' 재개':' 일시정지'))}
  ${openPractice('/screen','연습 스크린')}</div>`
 }
@@ -342,7 +341,7 @@ function panelMobile(){
  if(tab==='qa')return qs()
  if(tab==='team'&&v.members)return '<h2>'+e(v.teamName)+'</h2>'+members()
  if(tab==='search'&&v.groups)return `<h2>프로젝트 61개</h2><input id="search" value="${e(query)}" placeholder="프로젝트 검색"><select id="filter" aria-label="영역">${options(['전체 영역',...v.parts],filter+1)}</select><div id="hits">${hits()}</div>`
- if(k==='entry')return `<div class="mCover"><img class="poster" src="/assets/cover.png" alt="2026 Workshop"></div><h2>${e(v.me)}님, 반갑습니다.</h2><div class="entryTime">12월 22일 오후 2시 시작까지<strong data-start></strong></div>${practice?'':b('rename','닉네임 변경')}`
+ if(k==='entry')return `<div class="mCover"><img class="poster" src="/assets/cover.webp" alt="2026 Workshop"></div><h2>${e(v.me)}님, 반갑습니다.</h2><div class="entryTime">12월 22일 오후 2시 시작까지<strong data-start></strong></div>${practice?'':b('rename','닉네임 변경')}`
  if(k==='browse')return title+cta('browse','전체 61개 둘러보기')+text
  if(k==='qa')return normal
  if(k==='seat')return title+members()+(v.ready?'<p>착석 완료 ✓</p>':cta('seat','착석 완료'))
@@ -354,7 +353,7 @@ function panelMobile(){
    +v.hints.map((h,i)=>section('힌트 '+(i+1),e(h))).join('')
    +(v.solution?section('우리 팀 정답',v.solution.map(e).join('<br>')):v.solved?'<h2>복구 완료</h2>':ready?(v.retry>Date.now()+offset?'<p>암호를 다시 확인해 주세요. 15초 뒤에 다시 시도할 수 있어요.</p>':field('code','일곱 자리 암호',7)+cta('code','암호 제출'))+(v.hintCost?b('hint','힌트 요청'):''):'<p>단서를 말로 공유하고 대표가 암호를 제출합니다.</p>')
  }
- if(k==='buzz')return title+art(v.art,195)+text+'<h3>'+e(v.buzz)+(v.buzzUntil?' <span data-buzz></span>':'')+'</h3>'+(v.canSend?btn('buzz','버저 누르기','buzzer'):'')
+ if(k==='buzz')return title+art(v.art,195)+text+'<h3>'+e(v.buzz)+'</h3>'+(v.canSend?btn('buzz','버저 누르기','buzzer'):'')
  if(v.messages&&v.result)return title+'<p>'+v.messages.length+'명 참여</p>'
  if(k==='word'&&v.submitted&&!edit)return title+section('제출 완료',e(v.me))+(v.open?b('edit','내 답 수정'):'')
  if(['vote','who','word','draw','team','poll','react','share'].includes(k)){
@@ -529,7 +528,7 @@ function showSlides(){
 async function slide(dir){
  if(!v?.nav||pending?.epoch===v.epoch||!online)return
  if(v.paused)return toast('일시정지를 해제한 뒤 이동해 주세요.')
- if(v.buzzUntil)return toast('팀의 답변이 끝나면 이동할 수 있어요.')
+ if(v.buzzTeam!=null)return toast('팀의 답변이 끝나면 이동할 수 있어요.')
  const prompt=v.nav[dir>0?'forward':'back']
  if(prompt===null)return toast(dir>0?'마지막 화면입니다.':'첫 화면입니다.')
  if(confirmStep&&confirmStep.dir!==dir){resetSlides();return}

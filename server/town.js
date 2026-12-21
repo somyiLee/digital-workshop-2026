@@ -19,7 +19,7 @@ module.exports=function townHall({scene,chapter,step,frame,obj,grid,dot,beads,he
  const build=(title,html,heading,detail,extra={})=>step(title,html,heading,detail,{build:true,...extra})
  const title='2026 Highlights & 2027 Priorities'
  scene('T01',title)
- step('타운홀 시작',`<div class="page townCover"><img src="/assets/town-01.png" alt="01"><div><h1>Town<br>Hall</h1><p>2026 Highlights &amp; 2027 Priorities</p></div></div>`,'Town Hall',title,{kind:'townCover'})
+ step('타운홀 시작',`<div class="page townCover"><img src="/assets/town-01.webp" alt="01"><div><h1>Town<br>Hall</h1><p>2026 Highlights &amp; 2027 Priorities</p></div></div>`,'Town Hall',title,{kind:'townCover'})
  scene('T02','타운홀 목차')
  simple('타운홀 목차','타운홀 진행 순서',`<div class="agenda"><ol>${topics.map(([no,name])=>`<li><b>${no}</b>${name.replaceAll('&','&amp;')}</li>`).join('')}</ol>${obj(1,491)}</div>`,topics,{kind:'agenda'})
  divider('T02B',1,'올해 우리가 함께한 일',0)
@@ -105,12 +105,14 @@ module.exports=function townHall({scene,chapter,step,frame,obj,grid,dot,beads,he
   ['AC Digital이 맡는 서비스','고객사 프로젝트는 늘어요','고객사별 자료 접근 권한과 검토·승인 절차까지 설계하고 운영합니다.']
  ]
  build('내부용에서 고객사 제공용으로',`<div class="page hall decision"><h1>${shift}</h1><div>${situations.map(([label,change,example],i)=>`<section>${obj(i+1,192)}<b>${label}</b><strong>${change}</strong><p>${example}</p></section>`).join('')}</div></div>`,shift,situations.map(([label,change,example])=>[change,label+'\n'+example]))
- divider('T11B',1,'내년에 우리가 맡을 역할',2)
+ divider('T11B',3,'우리가 먼저 써 본 AI를 고객 업무에 적용하기까지',2)
  scene('T12','국내 기업의 AI 활용')
  const cases='2026년 국내 기업의 AI 활용 사례'
+ const caseIcons=['건설사 직원의 AI 구독비 지원','사내 업무 매뉴얼 챗봇','피해구제 서류 판독과 대조']
  H.org.forEach(([org,date,line],i)=>{
-  const card=`<div class="firmCard firm${i}"><div><b>${date}</b><h2>${org}</h2><p>${line}</p></div>${obj([2,1,0][i],455)}</div>`
-  build(org,slide(cases,card,`Redefining AC Digital · 0${i+1} / 03`),org,[[date,line]],{links:H.references[i]})
+  const visual='<i class="caseIcon caseIcon'+i+'" role="img" aria-label="'+caseIcons[i]+'"></i>'
+  const card=`<div class="firmCard firm${i}"><div><b>${date}</b><h2>${org}</h2><p>${line}</p></div>${visual}</div>`
+  build(org,slide(cases,card,`기업 0${i+1} / 03`),org,[[date,line]],{visual,links:H.references[i]})
  })
  const scenarios=[['개인 계정으로 구독한 AI','고객 자료도 넣어도 될까요?'],['고객이 승인한 이전 버전','같은 기능이 다르게 작동한다면요?']]
  build('우리에게 이런 요청이 온다면',slide('우리에게 이런 요청이 온다면?',`<div class="situations">${scenarios.map(([k,v],i)=>`<div>${dot(i,52)}<b>${k}</b><h2>${v}</h2></div>`).join('')}</div>`,'가상 상황'),'우리에게 이런 요청이 온다면?',scenarios,{links:H.references.slice(0,3).flat()})
@@ -149,6 +151,5 @@ module.exports=function townHall({scene,chapter,step,frame,obj,grid,dot,beads,he
  step('질문과 공감',frame('Leadership Q&A',''),'올해 이야기든 내년 이야기든 편하게 질문해 주세요.','',{kind:'qa'})
  scene('T18','마무리 인사')
  step('마무리 인사','<div class="page thanks"><h1>감사합니다</h1></div>','감사합니다')
- scene('B01','Break Time')
- step('휴식 시작',`<div class="page intermission"><h1>잠시 쉬어 갈게요</h1><p data-rest-label></p><small>PART 2 · AC Digital Playground</small><b data-break></b></div>`,'잠시 쉬어 갈게요','',{kind:'break'})
+
 }

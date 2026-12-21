@@ -1,4 +1,2 @@
 @echo off
-cd /d "%~dp0"
-node server/main.js --lan --separate
-pause
+call "%~dp0.\Workshop.cmd" --lan

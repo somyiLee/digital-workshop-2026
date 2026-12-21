@@ -1,0 +1,231 @@
+/* Participant controls and the score ribbon belong to the same playing surface. */
+.teamRibbon,.hostScores,.personalRanks,.rankPage{font-variant-numeric:tabular-nums}
+.teamRibbon{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px max(16px,calc((100vw - 1200px)/2));gap:10px;background:#f6f9ff;border-bottom:1px solid #cedcf0}
+.teamRibbon>div,.personalRanks>div[data-t]{display:flex;align-items:center;gap:9px;padding:12px 15px;background:#fff;box-shadow:inset 0 0 0 1px #d6e1f1;border-radius:15px}
+.teamRibbon [data-t],.personalRanks [data-t],.rankRow{--tint:#dce5ff;--tone:#334fa7}
+.teamRibbon [data-t="1"],.personalRanks [data-t="1"],.rankRow[data-t="1"]{--tint:#cdf4e9;--tone:#0c705c}
+.teamRibbon [data-t="2"],.personalRanks [data-t="2"],.rankRow[data-t="2"]{--tint:#ffebbd;--tone:#89500b}
+.teamRibbon b,.personalRanks [data-t]>b,.rankRow b{display:grid;place-items:center;flex:none;border-radius:50%;background:var(--tint);color:var(--tone);width:30px;height:30px}
+.teamRibbon .mySide,.personalRanks>div.mySide{box-shadow:inset 0 0 0 2px var(--tone);background:linear-gradient(110deg,var(--tint),white 65%)}
+.teamRibbon strong{font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teamRibbon span,.personalRanks span{display:flex;align-items:center;gap:5px;font-weight:550;font-size:13px;color:#476080;white-space:nowrap}
+.teamRibbon span:first-of-type,.personalRanks span:first-of-type{margin-left:auto}
+.teamRibbon em,.personalRanks em{font-style:normal;font-size:19px;font-weight:760;color:var(--tone)}
+.teamRibbon span:last-child em,.personalRanks span:last-child em{color:#152b59}
+.hostScores{display:flex;align-items:center;gap:19px;padding:10px 18px;background:#eef3ff;color:#172f61;border-radius:14px;font-size:20px;white-space:nowrap}
+.hostScores b{color:#3e54b4}
+.hostScores small{font-size:16px;color:#486082}
+.hostScores:hover{background:#e2ebff}
+@media(max-width:1199px){
+ .teamRibbon span{flex-direction:column;gap:1px;font-size:12px}
+ .teamRibbon>div{padding:8px 11px}
+}
+@media(max-width:820px){
+ .teamRibbon{padding:5px 8px 7px;gap:5px}
+ .teamRibbon>div{display:grid;grid-template-columns:1fr 1fr;gap:1px;padding:6px;border-radius:11px;position:relative}
+ .teamRibbon strong{grid-column:1/-1;text-align:center;margin:0 9px 1px 20px;font-size:13px;line-height:18px}
+ .teamRibbon b{position:absolute;top:5px;left:5px;width:19px;height:19px;font-size:12px}
+ .teamRibbon span,.teamRibbon span:first-of-type{font-size:10px;line-height:1.2;margin:0;gap:1px}
+ .teamRibbon em{font-size:15px}
+}
+@media(max-width:360px){
+ .teamRibbon{padding:4px;gap:3px}
+ .teamRibbon>div{padding:5px 3px}
+ .teamRibbon strong{font-size:12px}
+ .teamRibbon em{font-size:14px}
+}
+.seatBar{display:none}
+.participant.gameView{display:block;min-width:0;overflow:hidden}
+.participant.gameView .mBody{min-width:0;width:100%;height:100%;background:none;border:0;margin:0 auto}
+.gameView .mBody>.eyebrow{color:#4058a0}
+.gameView .mBody>.eyebrow b{color:#263e77}
+.gameView .mBody>.picks button{min-width:0;border:2px solid transparent;box-shadow:0 5px 17px #1d386708}
+.gameView .mBody>.picks button.picked{border-color:#4562c9;background:#e5ebff;color:#233f9e}
+.gameView .mBody>.picks b,.waitingChoices b{display:grid;place-items:center;flex:none;width:32px;height:32px;color:white;background:#536bd2;border-radius:50%;font-size:17px}
+.gameView .picks button:nth-child(2) b,.waitingChoices>div:nth-child(2) b{background:#147b6b}
+.gameView .picks button:nth-child(3) b{background:#ffda80;color:#704400}
+.waitingChoices{display:grid;gap:14px}
+.waitingChoices>div{background:#fff;display:flex;align-items:center;gap:16px;border-radius:20px;font-size:19px;padding:20px;text-align:left;font-weight:670}
+.gameView[data-kind="decision"] .mBody{max-width:900px;text-align:center}
+.gameView .mBody .answerKicker{font-size:19px;color:#3654b7;font-weight:680}
+.votedResult{text-align:left;display:grid;gap:12px}
+.votedResult>div{background:white;border:2px solid transparent;border-radius:20px;padding:14px 18px}
+.votedResult>div.selectedVote{border-color:#4461c5}
+.votedResult>div>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.votedResult strong{font-size:23px;color:#3655bd}
+.votedResult>div+div strong{color:#086c58}
+.votedResult small{text-align:right}
+.ratioBar{height:12px;overflow:hidden;margin:9px 0 5px;background:#e5ecfa;border-radius:20px}
+.ratioBar i{display:block;height:100%;background:#536bdd;border-radius:20px}
+.votedResult>div+div .ratioBar i{background:#2ca68a}
+.sealedVote .votePair section{min-height:248px;padding:38px 45px}
+.sealedVote .votePair section>div{font-size:46px}
+.monitor.choosing .votePair section{cursor:pointer;outline:4px solid #bfcff1}
+.monitor.choosing .votePair section:hover{outline-color:#4865dc;background:white}
+.pickDirector{display:flex;width:100%;gap:12px;align-items:stretch}
+.pickDirector button:first-child{font-size:17px;white-space:nowrap}
+.pickDirector .directorOption{display:flex;align-items:center;gap:13px;border-radius:13px;font-size:18px;font-weight:670;text-align:left;background:#405ccb;color:white;flex:1;line-height:1.25;padding:9px 14px;min-height:63px}
+.pickDirector .directorOption:last-child{background:#127565}
+.pickDirector .directorOption:hover{filter:brightness(1.1)}
+.pickDirector .directorOption b{font-size:29px}
+.desk:has(.choosing) .hOps{font-size:19px;color:#324f98}
+.answerPage .voteSides{gap:44px;font-size:30px}
+.answerPage .voteSides span+span{text-align:right}
+.answerPage .answerVote{margin-bottom:36px}
+.answerPage .answerVote h2{font-size:58px}
+.answerPage .answerVote p{margin-top:10px}
+/* Same standings, with large type on the projector and compact cards on phones. */
+.rankPage .sh>b{font-size:35px}
+.rankPage .sh [data-break]{font-variant-numeric:tabular-nums}
+.rankPage .body{gap:17px}
+.rankHead,.rankRow{display:grid;grid-template-columns:220px 1fr 278px 278px;align-items:center;gap:20px;padding:0 48px}
+.rankHead{font-size:29px;font-weight:650;color:#405992}
+.rankRow{height:146px;background:#ffffffed;border-radius:30px;box-shadow:0 9px 36px #243e7910}
+.rankRow>div{display:flex;align-items:center;gap:24px;min-width:0}
+.rankRow b{width:68px;height:68px;font-size:37px}
+.rankRow>strong{font-size:41px;color:#435983}
+.rankRow>div span{font-weight:740;font-size:44px;line-height:1.18;overflow-wrap:anywhere}
+.rankRow>span,.rankRow>em{font-size:67px;font-weight:760;font-style:normal}
+.rankRow>span{color:var(--tone)}
+.rankRow small{font-size:34px;margin-left:6px}
+.rankRow>span,.rankRow>em,.rankHead span:nth-last-child(-n+2){text-align:right}
+.rankRow[data-rank="1"]{background:linear-gradient(100deg,#1a3264,#253e78);color:white}
+.rankRow[data-rank="1"]>strong{color:#ffdd8e}
+.rankRow[data-rank="1"]>span{color:#91f0d9}
+.personalRanks{max-width:950px;margin:auto}
+.mBody:has(.personalRanks)>.eyebrow{display:none}
+.personalRanks>small{font-weight:700;font-size:18px!important;color:#3e54b4!important}
+.personalRanks>h2{margin:8px 0 20px}
+.personalRanks>div[data-t]{margin-top:10px;gap:14px;padding:20px}
+.personalRanks>div>strong{min-width:80px;color:#3d537f}
+.personalRanks>div>h3{margin:0;font-size:20px}
+.personalRanks span{font-size:15px}
+.personalRanks em{font-size:24px}
+.personalRanks>p{margin-top:15px}
+.personalRanks .mobileRestClock{font-size:40px;margin-top:18px;color:#344fa2}
+@media(max-width:720px){
+ .personalRanks>div[data-t]{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;padding:14px}
+ .personalRanks>div>strong{grid-column:3;grid-row:1;font-size:14px;text-align:right;min-width:0}
+ .personalRanks>div>h3{font-size:17px}
+ .personalRanks span{font-size:13px}
+ .personalRanks span:first-of-type{grid-column:1/3;margin:0}
+ .personalRanks em{font-size:18px}
+}
+/* Play on the main canvas. Keep a single version of each control on every device. */
+.gameView .mBody>*+*{margin-top:15px}
+.gameView .mBody>.primary{margin-top:18px}
+.gameView .mBody>.eyebrow:empty,.gameView .mBody:has(.teamEditor,.teamPhone,.songPhone)>.eyebrow{display:none}
+.gameView .teamPhone,.gameView .songPhone{margin-inline:auto;max-width:600px}
+.gameView .mBody:has(.teamEditor){overscroll-behavior:contain}
+.gameView .mBody:has(.buzzer){text-align:center}
+.gameView .mBody>.buzzer{margin-inline:auto}
+.gameView .mBody>section h3{margin-bottom:6px}
+.gameView .mBody>.myClue,.gameView .mBody>.codeBox{max-width:780px;margin-inline:auto}
+.gameView .mBody>.codeBox input{width:100%;min-width:0}
+.gameView .mBody .picks button{cursor:pointer;touch-action:manipulation}
+.gameView .mBody .picks button:focus-visible,.directorOption:focus-visible{outline:3px solid #182d67;outline-offset:3px}
+@media(max-width:959px){
+ .gameView .mBody:has(.albumPic):has(.picks)>small:last-child{display:none}
+ .gameView .mBody:has(.albumPic):has(.picks)>.albumPic{width:min(100%,24dvh,220px)}
+ .gameView .mBody:has(.albumPic) .picks{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .gameView .mBody:has(.albumPic) .picks button{flex-direction:column;text-align:center;justify-content:center;padding:10px 2px;gap:5px;font-weight:660;font-size:15px}
+ .gameView .mBody:has(.picks)>.primary,.gameView .mBody:has(.teamEditor) .teamEditor>.primary,.gameView .mBody .turnActions{position:sticky;bottom:0;z-index:1}
+ .gameView .mBody .turnActions{background:#e8f1ff;padding-block:4px}
+ .gameView .mBody .teamEditor .editHeading{margin:0}
+ .gameView .mBody .teamEditor{margin:0 auto}
+ .gameView .mBody .editableBoard button{height:clamp(30px,5.6dvh,50px)}
+ .gameView .mBody .bingoPalette button{height:clamp(26px,4.5dvh,42px)}
+ .gameView .mBody .bingoPalette{gap:3px}
+ .gameView .mBody .teamEditor>p{font-size:13px;margin:4px 0 7px}
+ .gameView .mBody .teamEditor>.primary{margin-top:8px;min-height:44px}
+ .gameView .mBody .turnPad{--cell:clamp(33px,6.1dvh,60px)}
+ .gameView .mBody .turnPad .miniRace{margin:10px 0}
+ .gameView .mBody .teamPhone p{font-size:15px;margin-bottom:10px}
+ .gameView .mBody:has(.buzzer) .buzzer{position:sticky;bottom:12px}
+}
+@media(max-width:959px) and (max-height:730px){
+ .live-M .gameView .mBody{padding:12px 14px 20px}
+ .live-M .gameView .mBody>*+*{margin-top:8px}
+ .live-M .gameView .mBody h2{font-size:22px}
+ .live-M .gameView .mBody h3,.live-M .gameView .mBody p{font-size:15px}
+ .gameView .mBody .picks button{min-height:45px;padding:6px 10px}
+ .gameView .mBody:has(.buzzer) .buzzer{width:122px;height:122px;font-size:18px}
+ .gameView .mBody>.phoneTmi{padding:11px}
+ .gameView .mBody .projectStrip{max-width:290px}
+ .gameView .mBody .teamEditor .numHeading{margin:4px 0}
+ .live-M .gameView .mBody:has(.teamEditor){padding:6px 9px}
+ .live-M .gameView .teamEditor .editableBoard button{height:clamp(28px,5dvh,40px);font-size:17px}
+ .live-M .gameView .teamEditor .bingoPalette button{height:clamp(25px,4.3dvh,35px);font-size:13px}
+}
+@media(min-width:960px){
+ .participant.gameSlide{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center}
+ .gameSlide .mBody{display:none}
+ .gameSlide .mirror{width:min(100%,calc((100dvh - 90px)*16/9));max-width:none;box-shadow:none;border-radius:0}
+ .teamRibbon+.gameSlide .mirror,.gameSlide:has(.seatBar) .mirror{width:min(100%,calc((100dvh - 173px)*16/9))}
+ .gameSlide .mirror .scoreStrip{display:none}
+ .gameSlide .mirror .scoreCanvas{left:0;transform:none}
+ .seatBar{display:flex;gap:24px;justify-content:center;align-items:center;padding:10px 20px;font-size:20px}
+ .seatBar .primary{padding-inline:42px}
+ .live-M .participant.gameView .mBody{max-width:1160px;padding:clamp(22px,4dvh,55px) clamp(34px,4.8vw,72px);text-align:center;border:0;background:none}
+ .live-M .gameView .mBody>.eyebrow{font-size:20px;line-height:1.4}
+ .gameView .mBody>.eyebrow b{font-size:21px}
+ .live-M .gameView .mBody>h2{margin:clamp(18px,4dvh,50px) auto 24px;font-size:clamp(32px,3.1vw,52px);line-height:1.25;word-break:keep-all;text-wrap:balance}
+ .gameView .mBody>p,.gameView .mBody>h3,.gameView .phoneTmi p{font-size:21px}
+ .gameView .mBody>small{font-size:16px}
+ .gameView .mBody>.primary,.gameView .mBody>.secondary{width:min(100%,460px);min-height:58px;margin:24px auto 0;font-size:20px;border-radius:18px}
+ .gameView .mBody>.picks,.waitingChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px;margin-top:clamp(16px,4dvh,38px)}
+ .gameView[data-kind="who"] .picks{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .live-M .gameView .mBody .picks button,.waitingChoices>div{min-height:100px;padding:24px;gap:18px;font-size:clamp(21px,1.8vw,30px);font-weight:680;line-height:1.35;border-radius:23px}
+ .live-M .gameView[data-kind="vote"] .picks button,.waitingChoices>div{min-height:clamp(140px,23dvh,225px);justify-content:center;padding:24px 36px;word-break:keep-all}
+ .gameView .mBody .picks button:hover{border-color:#7597ec;box-shadow:0 7px 22px #20418915}
+ .gameView .mBody>.picks b,.waitingChoices b{width:52px;height:52px;font-size:25px}
+ .gameView .mBody>.phoneTmi{padding:17px 32px;text-align:left;border-radius:24px}
+ .gameView .mBody>.albumPic{width:min(33dvh,360px);margin:8px auto}
+ .live-M .gameView .mBody:has(.albumPic)>h2{font-size:31px;margin-block:10px}
+ .gameView .mBody:has(.albumPic) .picks{margin-top:17px}
+ .gameView .mBody:has(.albumPic) .picks button{padding:12px 22px;min-height:74px}
+ .gameView .mBody>.projectStrip{max-width:min(830px,82dvh);gap:20px}
+ .gameView .mBody .projectStrip b{font-size:21px}
+ .gameView .mBody>.buzzer{margin:16px auto 18px;width:clamp(135px,18dvh,210px);height:clamp(135px,18dvh,210px);font-size:22px}
+ .gameView .mBody>.sketchPad{margin:auto;width:170px;height:170px}
+ .gameView .mBody>.myClue,.gameView .mBody>.codeBox{padding:25px 32px}
+ .gameView .mBody>.myClue p{font-size:22px}
+ .gameView .mBody>section,.gameView .mBody>.mrow,.gameView .mBody>.formlabel,.gameView .mBody>input{max-width:790px;margin-inline:auto}
+ .gameView .mBody>section{font-size:22px}
+ .gameView .mBody>section h3,.gameView .mBody>.mrow{font-size:21px}
+ .gameView .mBody>.votedResult{max-width:780px;margin:20px auto;font-size:21px}
+ .gameView .mBody>.personalRanks{text-align:left}
+ .gameView .mBody>.personalRanks>h2{font-size:42px}
+ .gameView[data-kind="bingo"] .teamEditor{display:grid;grid-template-columns:4fr 5fr;grid-template-rows:auto auto auto auto auto;gap:10px 36px;max-width:1010px;text-align:left}
+ .gameView .teamEditor .editHeading,.gameView .teamEditor>p{grid-column:1/-1}
+ .gameView .teamEditor .editableBoard{grid-row:3/6;align-self:stretch}
+ .gameView .teamEditor .editableBoard button{font-size:24px;height:auto;min-height:50px}
+ .gameView .teamEditor .bingoPalette button{height:clamp(38px,6dvh,56px);font-size:19px}
+ .gameView .teamEditor .numHeading{margin:0}
+ .gameView .teamEditor .numHeading strong{font-size:19px}
+ .gameView .teamEditor>.primary{margin-top:8px}
+ .gameView .mBody .turnPad{max-width:560px}
+ .gameView .mBody .teamPhone h2{font-size:28px;margin:0}
+ .gameView .mBody .teamPhone .turnHead{margin:0}
+ .gameView .mBody .teamPhone .numberGrid{max-width:505px}
+ .gameView .mBody .songPhone h2{font-size:44px}
+}
+@media(min-width:960px) and (max-height:820px){
+ .live-M .participant.gameView .mBody{padding-block:16px}
+ .live-M .gameView .mBody>h2{font-size:32px;margin-block:14px}
+ .gameView .mBody>.projectStrip{max-width:65dvh}
+ .live-M .gameView .mBody>.picks button{min-height:70px;padding:12px 20px}
+ .gameView .mBody>.primary{margin-top:14px}
+ .gameView .mBody>.albumPic{width:28dvh}
+ .gameView .mBody .turnPad{--cell:6.2dvh}
+ .gameView .mBody .teamEditor .bingoPalette button{height:36px}
+ .gameView .mBody .teamPhone .miniRace{margin:10px 0}
+}
+.buildTag{color:#556c91;letter-spacing:0;font-size:16px;vertical-align:middle}
+@media(min-width:960px){
+ .gameView[data-scene="P07"] .mBody>.sketchPad{display:block;width:145px;height:134px;margin:32px auto}
+ .gameView[data-scene="P07"] .mBody>.sketchPad b{font-size:78px}
+ .gameView[data-scene="P07"] .mBody>.sketchPad i::after{border-width:6px}
+ .gameView[data-scene="P07"] .mBody>.buzzer{margin-top:18px}
+ .gameView[data-scene="P03"] .mBody>.mrow{padding:7px 0}
+}

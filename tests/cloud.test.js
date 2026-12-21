@@ -45,3 +45,22 @@ test('cloud sessions, extra seats and host-only reset with stale session recover
  await session('S')
  await session('M','user0')
 })
+
+test('Vercel serves the v4.4 browser bundle and WebP assets',async t=>{
+ process.env.WORKSHOP_CONFIG=JSON.stringify({secret:'test',url:'mock'})
+ const server=http.createServer(require('../api/index'))
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+ t.after(()=>{server.close();server.closeAllConnections()})
+ const url='http://127.0.0.1:'+server.address().port
+ const html=await (await fetch(url+'/host')).text()
+ assert.match(html,/data-cloud/)
+ for(const [,path] of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)){
+  const r=await fetch(url+path)
+  assert.equal(r.status,200,path)
+  assert.match(r.headers.get('content-type'),path.endsWith('.css')?/text\/css/:/javascript/)
+  await r.arrayBuffer()
+ }
+ const cover=await fetch(url+'/assets/cover.webp')
+ assert.equal(cover.headers.get('content-type'),'image/webp')
+ assert.ok((await cover.arrayBuffer()).byteLength>0)
+})

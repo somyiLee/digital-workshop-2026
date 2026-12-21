@@ -187,7 +187,7 @@
 .playerBox .clipOffset input#songOffset{width:120px}
 .clipKeys button{flex:1;color:var(--blue);border-color:#bdcbee;background:#eef3ff;white-space:nowrap;font-weight:740;padding-inline:7px}
 .playState{font-size:17px;color:#516999}
-.pointsTable.withBonus>div,.pointsTable.withBonus>header{grid-template-columns:96px minmax(0,1fr) 105px 105px 155px 105px 105px 134px 156px}
+.pointsTable.withBonus>div,.pointsTable.withBonus>header{grid-template-columns:96px minmax(0,1fr) repeat(2,102px) 155px repeat(4,99px) 156px}
 .teamPhone .gridMeta,.miniRace{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .teamPhone p{margin:7px 0 19px}
 .teamPhone .gridMeta{color:var(--blue);margin:0 0 12px}
@@ -238,4 +238,18 @@
  .teamPhone .miniRace{margin:12px 0}
  .teamPhone p,.teamPhone small{font-size:14px}
  .songPhone{padding-top:1vh}
+}
+
+/* Keep the handoff action visible above the game, including in presentation practice. */
+.bonusDesk .hHead [data-act="bonusRep"]{background:#e9efff;color:#2847ab;border-color:#c6d4ff}
+.captains .person{padding:6px 0;min-height:50px}
+.captains .person+.person{border-top:1px solid #dfe7f5}
+.captains .person button{margin:0;min-height:38px;justify-content:center}
+.captains .currentLeader{font-size:15px;text-align:center;color:var(--blue)}
+.captains .person span,.repInfo p,.hostPrep small{overflow-wrap:anywhere}
+.captains h3{margin:0 0 8px}
+@media(max-width:520px){
+ #modal:has(.captains) .sheetbody{padding:14px}
+ .captains section{padding:12px}
+ .captains .person{grid-template-columns:minmax(0,1fr) auto 75px;gap:8px}
 }

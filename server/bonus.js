@@ -1,5 +1,5 @@
 'use strict'
-const {drawTeams,claimName,claimGuest}=require('./teams')
+const {drawTeams,bingoLeaders}=require('./teams')
 const range=n=>Array.from({length:n},(_,i)=>i)
 const lines=range(5).flatMap(i=>[range(5).map(j=>5*i+j),range(5).map(j=>5*j+i)])
 lines.push([0,6,12,18,24],[4,8,12,16,20])
@@ -16,18 +16,19 @@ function progress(game){
   return {filled:board.filter(Boolean).length,lines:matches.length,marked:board.map(n=>called.has(n)),complete:[...new Set(matches.flat())]}
  })
 }
-const totals=s=>{
+const totals=(s,game)=>{
  const points=[0,0,0]
  let used=false
  for(const [key,values] of Object.entries(s.scores)){
   if(!/^(bingo|song)-\d+$/.test(key))continue
+  if(game&&!key.startsWith(game+'-'))continue
   used=true
   values.forEach((score,i)=>points[i]+=score)
  }
  return used?points:null
 }
 
-function createBonus({check,text,log,round}){
+function createBonus({check,text,log,conf}){
  function start(s,kind,now,scheduled=false){
   check(!s.bonus&&['bingo','song'].includes(kind),'보너스 게임을 확인해 주세요.')
   if(s.drawnAt==null)drawTeams(s,now)
@@ -45,8 +46,6 @@ function createBonus({check,text,log,round}){
   const elapsed=Math.max(0,now-s.bonus.started)
   const extend=t=>t>s.bonus.started?t+elapsed:t
   s.until=extend(s.until)
-  const buzz=round(s)?.buzz
-  if(buzz)buzz.until=extend(buzz.until)
   s.lockedUntil=s.lockedUntil.map(extend)
   log(s,names[s.bonus.kind]+(s.bonus.scheduled?' 종료 · 다음 순서':' 종료 · '+s.id+' '+(s.step+1)+'장 복귀'))
   delete s.bonus;s.epoch++
@@ -57,13 +56,6 @@ function createBonus({check,text,log,round}){
   s.bonusCount=(s.bonusCount||0)+1
   s.scores[id]=range(3).map(t=>winners.includes(t)?scoreValue[b.kind]:0)
   log(s,names[b.kind]+' · '+winners.map(t=>s.teamNames[t]).join(', ')+' +'+scoreValue[b.kind]+'점')
- }
- function expire(s,now){
-  const b=s.bonus
-  if(!b.buzz||b.buzz.until>now)return false
-  b.locked.push(b.buzz.team);b.buzz=null;b.serial++
-  log(s,'노래 맞히기 · 답변 시간 종료')
-  return true
  }
  // Leaders can arrange their boards concurrently. A change by another team
  // must never invalidate a leader's pending edits.
@@ -91,12 +83,8 @@ function createBonus({check,text,log,round}){
   check(host||player,'보너스 게임은 진행자가 제어합니다.')
   if(host&&a.type==='bonusEnd')return end(s,now)
   if(player){
-   if(a.type==='identify'){
-    check(!player.linked&&!s.practice)
-    return a.guest===true?claimGuest(s,player):claimName(s,player,a.member)
-   }
-   check(player.linked||!player.token,'본인 이름을 먼저 선택해 주세요.')
-   check(s.rep[player.team]===actor,'팀 대표만 참여할 수 있습니다.')
+   check(Number.isInteger(player.team),'팀에 배정된 참여자만 이용할 수 있어요.')
+   check((b.kind==='bingo'?bingoLeaders(s):s.rep)[player.team]===actor,'팀 대표만 참여할 수 있습니다.')
   }
   if(b.kind==='bingo'&&['bingoBoard','bingoEdit'].includes(a.type)){
    check(player,'빙고판은 팀장만 배치할 수 있어요.')
@@ -105,6 +93,7 @@ function createBonus({check,text,log,round}){
   check(a.serial===b.serial,'게임이 진행됐어요. 현재 화면을 확인해 주세요.')
   if(b.kind==='bingo'){
    check(player&&a.type==='bingoCall','번호는 차례가 된 팀의 팀장만 선택할 수 있어요.')
+   check(a.version===undefined||a.version===b.versions[player.team],'팀장이 바뀌었습니다. 번호를 다시 선택해 주세요.')
    check(!b.winners.length,'이미 끝난 빙고입니다.')
    check(b.ready.every(Boolean),'세 팀 모두 배치를 확정한 뒤에 숫자를 불러 주세요.')
    check(player.team===bingoTurn(b),'지금은 다른 팀의 차례예요.')
@@ -114,7 +103,7 @@ function createBonus({check,text,log,round}){
    if(b.winners.length)award(s,b.winners)
   }else if(!host){
    check(a.type==='songBuzz'&&b.open&&!b.revealed&&!b.buzz&&!b.locked.includes(player.team),'현재 버저를 누를 수 없어요.')
-   b.buzz={team:player.team,until:now+5000}
+   b.buzz={team:player.team}
   }else if(a.type==='songNext'){
    check(b.revealed,'먼저 정답을 공개해 주세요.')
    Object.assign(b,{number:b.number+1,open:false,locked:[],buzz:null,revealed:false,answer:'',winner:null})
@@ -129,7 +118,7 @@ function createBonus({check,text,log,round}){
      check(!b.buzz);b.open=false
      break
     case 'songJudge':
-     check(b.buzz&&b.buzz.until>now&&typeof a.ok==='boolean','답변 시간이 끝났습니다.')
+     check(b.buzz&&typeof a.ok==='boolean','답변 팀과 판정을 확인해 주세요.')
      if(!a.ok){b.locked.push(b.buzz.team);b.buzz=null;break}
      b.answer=text(a.answer,80);b.winner=b.buzz.team
      award(s,[b.winner]);b.buzz=null;b.revealed=true;b.open=false
@@ -143,6 +132,6 @@ function createBonus({check,text,log,round}){
   }
   b.serial++
  }
- return {start,handle,expire}
+ return {start,handle}
 }
 module.exports={createBonus,progress,totals,scoreValue,names,bingoTurn}

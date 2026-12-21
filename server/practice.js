@@ -2,7 +2,7 @@
 const {initial,createRoom,check}=require('./room')
 const views=require('./views')
 const DATA=require('./content')
-const {shuffled}=require('./teams')
+const {shuffled,bingoLeaders}=require('./teams')
 const config=require('../event.sample.json')
 const teams=['일곱시','한입만','오늘도맑음']
 const common=['다들 알람을 두 개 이상 맞춰요.','점심 메뉴를 아침부터 고민해요.','하루에 한 번씩 하늘 사진을 찍어 봤어요.']
@@ -12,9 +12,7 @@ module.exports=function createPractice(origin,resume){
  const room=createRoom(config),render=views(room,[origin+'/practice/m'],origin+'/practice/screen')
  const online=new Set(Array.from({length:21},(_,i)=>i))
  const fresh=()=>{
-  const s=initial(config);s.practice=true
-  for(const player of s.players){player.name=config.roster[player.id];player.linked=true}
-  return s
+  return initial(config,true)
  }
  let state=fresh(),auto=true,due=0
  const apply=(s,actor,type,fields,now)=>room.act(s,actor,{...fields,type,epoch:s.epoch},now)
@@ -47,7 +45,7 @@ module.exports=function createPractice(origin,resume){
   }else{
    apply(s,'H','bonusStart',{game:'bingo'},now)
    for(const [team,numbers] of resume.boards.entries()){
-    apply(s,s.rep[team],'bingoBoard',{team,numbers,ready:resume.ready[team],version:0},now)
+    apply(s,bingoLeaders(s)[team],'bingoBoard',{team,numbers,ready:resume.ready[team],version:0},now)
    }
    for(const number of resume.called){
     apply(s,s.rep[s.bonus.called.length%3],'bingoCall',{number,serial:s.bonus.serial},now)
@@ -62,7 +60,7 @@ module.exports=function createPractice(origin,resume){
     // Leave A's board for rehearsal. The presenter plays as each virtual captain.
     const team=[1,2,0].find(t=>(manual||t!==0)&&!b.ready[t]&&!b.boards[t].some(Boolean))
     if(team===undefined)return false
-    apply(s,s.rep[team],'bingoBoard',{team,version:b.versions[team],numbers:shuffled(50).slice(0,25).map(n=>n+1),ready:true},now)
+    apply(s,bingoLeaders(s)[team],'bingoBoard',{team,version:b.versions[team],numbers:shuffled(50).slice(0,25).map(n=>n+1),ready:true},now)
     return true
    }
    const t=[0,1,2].find(t=>!b.locked.includes(t))
@@ -73,10 +71,8 @@ module.exports=function createPractice(origin,resume){
   if(s.paused)return false
   if(k==='qa'){
    const i=s.questions.length
-   if(s.qaClosed||i>=questions.length)return false
+   if(i>=questions.length)return false
    apply(s,i,'ask',{value:questions[i]},now)
-   if(i===2)return true
-   apply(s,'H','question',{key:s.questions.at(-1).id,action:'approved'},now)
    for(let j=5;j<10-i*2;j++)apply(s,j,'like',{key:s.questions.at(-1).id},now)
    return true
   }
@@ -130,7 +126,7 @@ module.exports=function createPractice(origin,resume){
   s.rev=state.rev+1;state=s;schedule(now,changed)
  }
  function tick(now=Date.now()){
-  if(state.paused&&!state.bonus)return
+  if(state.bonus?.recap||state.paused&&!state.bonus)return
   if(room.due(state,now)){
    const s=structuredClone(state)
    if(room.tick(s,now))return commit(s,now)
@@ -167,7 +163,7 @@ module.exports=function createPractice(origin,resume){
   check(a.epoch===state.epoch,'장면이 변경되었습니다.')
   let s=structuredClone(state)
   if(s.bonus&&who==='H'&&a.type==='fill'){
-   check(one(s,now,true),'비어 있는 가상 빙고판이나 참여할 팀이 없습니다.')
+   check(!s.bonus.recap&&one(s,now,true),'비어 있는 가상 빙고판이나 참여할 팀이 없습니다.')
    if(s.bonus.kind==='bingo'){
     for(let i=0;i<2;i++)if(!one(s,now,true))break
    }
@@ -193,7 +189,7 @@ module.exports=function createPractice(origin,resume){
    if(id==='P08'){s.phase=0;s.solved.fill(false);s.lockedUntil.fill(0);s.support.fill(0)}
    if(id==='P01')s.players.forEach(p=>p.ready=false)
    if(id==='P02'){s.teamNames=['A팀','B팀','C팀'];s.traits.fill('')}
-   if(id==='T17'){s.qaClosed=false;s.questions=[];s.questionId=null}
+   if(id==='T17')s.questions=[]
    if(a.type==='ballot')auto=true
    apply(s,'H','move',{id,step,confirm:true},now)
   }else room.act(s,who,a,now)

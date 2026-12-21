@@ -17,7 +17,7 @@ const label=(t)=>`<div class="bigLabel">${t}</div>`
 const num=(n,unit='')=>`<div class="num">${n}<em>${unit}</em></div>`
 const foot=(l,r='')=>`<div class="sf"><span>${l}</span><span>${r}</span></div>`
 const frame=(title,body,tag='Town Hall',f='',cls='')=>`<div class="page ${cls}"><div class="sh"><h1>${title}</h1><b>${tag}</b></div><div class="body">${body}</div>${f}</div>`
-const poster=(src,alt)=>`<img class="poster" src="/assets/${src}.png" alt="${alt}">`
+const poster=(src,alt)=>`<img class="poster" src="/assets/${src}.webp" alt="${alt}">`
 const hero=(pre,text,desc,n)=>pair(copy(pre,text,desc),obj(n,650),'hero')
 const grid=(cells,cls='')=>`<div class="grid ${cls}">${cells.join('')}</div>`
 const size=(v,s)=>`<span style="font-size:${s}px">${v}</span>`
@@ -25,7 +25,7 @@ const barList=(op,vs)=>`<div class="bars">${op.map((s,i)=>`<div><span>${s}</span
 const qr='<div class="qr"></div>'
 let sc
 function scene(id,name,note=''){
- sc={id,name,note,time:schedule.times[id],steps:[],part:id.startsWith('P')?'Team Building':id.startsWith('T')?'Town Hall':id==='B01'?'Break Time':'2026 Workshop'}
+ sc={id,name,note,time:schedule.times[id],steps:[],part:id.startsWith('P')?'Team Building':id.startsWith('T')?'Town Hall':'2026 Workshop'}
  scenes.push(sc)}
 function step(title,html,heading,detail='',extra={}){sc.steps.push({title,html,heading,detail,...extra})}
 function result(title,heading=sc.name,extra={}){
@@ -54,7 +54,7 @@ step('워크샵 전체 안내',frame('오늘의 순서','<div class="program">'+
 
 require('./town')({scene,chapter,step,frame,obj,grid,dot,beads,hero,abc})
 const tf=(h,b,t='',l='',r='',cls='')=>frame(h,b,t||'Team Building',l||r?foot(l,r):'',cls)
-scene('P01','AC Digital Playground','참여자 이름이 섞인 뒤 세 팀이 자동으로 공개됩니다.')
+scene('P01','AC Digital Playground','로그인한 닉네임이 섞인 뒤 세 팀이 자동으로 공개됩니다.')
 step('2부 시작',poster('part2','Team Building · 2026년의 엔딩 크레딧'),'Part 2 · Team Building','2026년의 엔딩 크레딧')
 step('팀 섞기',tf('오늘, 누구와 한 팀일까요?',''),'내 팀 확인',[],{kind:'seat'})
 scene('P02','우리 팀의 공통점','모두에게 해당하는 질문 하나를 찾아 팀 이름을 정해 주세요. 각 팀은 1분씩 이름의 유래를 들려주세요.')
@@ -67,7 +67,7 @@ config.who.forEach(({question,choices,answer,hints,example,photo},i)=>{
  const ans=opts?answer+' · '+choices['ABC'.indexOf(answer)]:answer
  const visual=photo==='sample'
   ?'<div class="albumPic samplePic" role="img" aria-label="AI 예시 사진" style="background-position:'+((i-3)*50)+'% center"></div>'
-  :photo?'<img class="albumPic" src="/who-photo/'+pad(i+1)+'" alt="어린 시절 사진">':undefined
+  :photo?'<img class="albumPic" data-photo="/who-photo/'+pad(i+1)+'" alt="어린 시절 사진">':undefined
  const picks=opts?'<div class="tmiChoices">'+opts.map((v,j)=>'<div><i>'+abc(j)+'</i>'+safe(v)+'</div>').join('')+'</div>':''
  const prompt=photo||hints?.length?question:'이야기의 주인공은 누구일까요?'
  const story=photo?'':(hints?.length?hints:[question]).map((line,j)=>'<p><small>0'+(j+1)+'</small>'+safe(line)+'</p>').join('')
@@ -77,17 +77,22 @@ config.who.forEach(({question,choices,answer,hints,example,photo},i)=>{
  step(idx+(photo?' 어린 시절 사진':' 문제'),html,question,opts||'이름을 선택해 주세요.',{kind:'who',ans,opts,idx,hints:photo?undefined:hints,example,visual})
  result(idx+' 정답과 득점',ans,{idx,example,visual})
 })
+function standings(id,game,label){
+ scene(id,label+' · 중간 점수')
+ step('팀별 중간 점수',frame('팀별 중간 점수',''),label,'',{kind:'standings',game})
+}
+standings('P03S','P03','인물 퀴즈')
 chapter('P03B','02','Behind the Scenes','Behind<br>the Scenes','함께 일해도 몰랐던 이야기',2,
  '이번에도 각자 하나씩 선택하세요. 맞힌 분 한 명당 우리 팀에 1점입니다.')
-scene('P04','상무님의 선택','내 취향은 잠깐 접어 두고 상무님이 고르셨을 답을 눌러 주세요. 예상 비율과 실제 선택, 이유를 함께 봅니다.')
+scene('P04','상무님의 선택','상무님이 고르실 답을 예상해 주세요. 상무님이 답하신 뒤에 비율을 공개합니다.')
 const asks=['한 달 동안 회의 없는 요일을 고른다면?','한 가지 능력을 얻는다면?','둘 중 더 당황스러운 순간은?','1년 동안 맡을 일을 고른다면?','한 장면만 볼 수 있다면?']
 DATA.choices.forEach(([no,a,b,p],i)=>{
- const opts=i?[a,b]:['월요일','금요일'],q=asks[i],idx=pad(+no)+' / 05',answer=config.predictions[i].choice,why=config.predictions[i].reason
- step(idx+' 실시간 투표',frame(sc.name,''),q,opts,{kind:'vote',idx,ans:abc(answer)+' · '+opts[answer]+'  /  '+why,ask:p})
- result(idx+' 선택과 이유',opts[answer],{idx,ask:p})
+ const opts=i?[a,b]:['월요일','금요일'],q=asks[i],idx=pad(+no)+' / 05'
+ step(idx+' 예상 투표',frame(sc.name,''),q,opts,{kind:'vote',idx,ask:p})
+ step(idx+' 상무님 선택 및 결과',frame(sc.name,''),q,opts,{kind:'decision',idx,review:true,ask:p})
 })
-step('가장 비슷한 선택',frame(sc.name,''),'마음이 가장 잘 맞은 순간')
-scene('P05','Guess the Project','첫 답변 팀에게 5초를 드립니다. 오답 팀은 다음 단서에서 다시 도전해 주세요. 남은 단서와 정답은 공개할 때까지 숨깁니다.')
+step('팀별 중간 점수',frame('팀별 중간 점수',''),'상무님의 선택','',{kind:'standings',game:'P04'})
+scene('P05','Guess the Project','버저를 먼저 누른 팀의 답을 듣고 판정해 주세요. 오답 팀은 다음 단서에서 다시 도전해 주세요. 남은 단서와 정답은 공개할 때까지 숨깁니다.')
 DATA.quiz.forEach(({name,labels,ask,hint,nameHint,letters,summary},i)=>{
  const idx=pad(i+1)+' / '+pad(DATA.quiz.length)
  const visual='<div class="projectStrip">'+labels.map((label,j)=>
@@ -100,13 +105,12 @@ DATA.quiz.forEach(({name,labels,ask,hint,nameHint,letters,summary},i)=>{
  })
  step(idx+' 정답',frame(sc.name,''),name,summary,{visual,idx,result:true})
 })
-step('세 가지 서비스 돌아보기',frame(sc.name,''),'세 가지 서비스',[],{projectRecap:true})
-scene('P06','Break Time','다음 활동에는 종이 두 장과 펜이 필요해요.')
-step('중간 순위와 휴식',frame('Break Time',''),'중간 순위',[],{sub:'종이 두 장과 펜을 준비해 주세요.'})
+scene('P06','중간 순위와 휴식','다음 활동에는 종이 두 장과 펜이 필요해요.')
+step('중간 순위와 휴식',frame('Break Time',''),'중간 순위',[],{kind:'standings',game:'P05',sub:'종이 두 장과 펜을 준비해 주세요.'})
 chapter('P06B','03','One Take, Seven Views','One Take,<br>Seven Views','같은 설명, 일곱 가지 그림',1,
  '다들 돌아오셨죠? 종이 두 장과 펜을 준비해 주세요. 제가 묘사하는 캐릭터를 각자 그려 보세요. 어떤 동물인지, 무슨 소품이 있는지 알겠으면 팀 대표가 버저를 눌러 주세요. 그림을 다 그리기 전에도 답하실 수 있어요.')
 scene('P07','같은 요청, 다른 결과물','그리면서 맞히는 캐릭터 퀴즈입니다. 대표가 버저를 누르면 동물과 소품을 듣고 판정하세요.')
-const drawing=i=>'<img class="sketchArt" src="/assets/'+DATA.sketches[i].asset+'.png" alt="'+safe(DATA.sketches[i].name)+'">'
+const drawing=i=>'<img class="sketchArt" src="/assets/'+DATA.sketches[i].asset+'.webp" alt="'+safe(DATA.sketches[i].name)+'">'
 const sketchPad='<div class="sketchPad" aria-hidden="true"><b>?</b><i></i></div>'
 DATA.sketches.forEach(({name,line},i)=>{
  const idx=pad(i+1)+' / '+pad(DATA.sketches.length),score=7
@@ -115,9 +119,11 @@ DATA.sketches.forEach(({name,line},i)=>{
  step(idx+' 캐릭터 그리기',html,'어떤 동물일까요?','동물과 소품을 함께 맞혀 주세요.',{kind:'buzz',idx,read:i,ans:name,score,visual:sketchPad,answerStep:i*2+1})
  step(idx+' 캐릭터 공개',frame(sc.name,''),name,line,{result:true,idx,visual:drawing(i)})
 })
+standings('P07S','P07','캐릭터 퀴즈')
 scene('P08','7개의 단서, 하나의 정답','팀별로 일곱 가지 단서를 모읍니다. 순서를 맞추면 대표가 바로 답을 제출합니다. 힌트를 실제로 열 때만 받을 수 있는 점수가 바뀝니다.')
 step('단서 확인과 추리',frame(sc.name,''),'내 단서',[],{kind:'clue',seconds:1080})
 result('마감 및 정답',sc.name,{kind:'solution',timer:'02:00'})
+standings('P08S','P08','단서 추리')
 for(const [id,game,name,desc,rule,art] of [
  ['P08X','bingo','숫자 빙고','먼저 세 줄을 완성하는 팀이 승리합니다.','1~50 중 25개를 골라 배치한 뒤 팀장이 차례로 번호를 선택해요.',2],
  ['P08Y','song','노래 맞히기','듣고, 버저를 누르고, 제목을 맞혀 보세요.','팀 대표가 버저를 누른 뒤 노래 제목을 말해 주세요.',1]
@@ -150,7 +156,7 @@ const confetti='<div class="celebrate" aria-hidden="true">'+Array.from({length:2
 const brand='Samil PwC Acceleration center Digital Team'
 const photo='<div class="page photoFinal">'+confetti+'<b>'+brand+'</b><h1>2026, Together</h1><div class="photoArt">'+obj(0,470)+obj(3,482)+'</div></div>'
 step('단체사진',photo,'2026, Together','다 함께 단체사진을 찍어요. 앞쪽으로 모여 주세요.',{kind:'groupPhoto',art:0})
-const dinnerArt='<img class="dinnerArt" src="/assets/team-dinner.png" alt="두 잔을 맞대는 축하의 순간">'
+const dinnerArt='<img class="dinnerArt" src="/assets/team-dinner.webp" alt="두 잔을 맞대는 축하의 순간">'
 const dinnerText=config.dinner?.trim()||'오늘의 마지막 세션은 회식입니다!'
 const dinner='<div class="page dinnerFinal"><div><b>Next Session</b><h1>Team<br>Dinner</h1><p>'+safe(dinnerText)+'</p></div>'+dinnerArt+'<small>'+brand+'　·　2026 Workshop</small></div>'
 step('회식 안내',dinner,'Team Dinner',dinnerText,{kind:'dinner',visual:dinnerArt})

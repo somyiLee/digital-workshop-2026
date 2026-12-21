@@ -33,7 +33,22 @@ function toast(msg){
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)
 }
 function fit(){
- if($('#surface'))$('#surface').style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/1600,innerHeight/900)})`
+ const surface=$('#surface')
+ if(surface){
+  const scale=Math.min(innerWidth/1600,innerHeight/900)
+  surface.style.transform=`translate(-50%,-50%) scale(${scale})`
+  if(role==='H'&&!practice){
+   // Fill the window while keeping the shared slide at its native aspect ratio.
+   surface.style.width=innerWidth/scale+'px'
+   surface.style.height=innerHeight/scale+'px'
+   const monitor=$('.monitor')
+   if(monitor){
+    const w=Math.min(monitor.parentElement.clientWidth-54,784+Math.max(0,surface.clientHeight-900)*16/9)
+    monitor.style.width=w+'px';monitor.style.height=w*9/16+'px'
+    monitor.firstElementChild.style.transform='scale('+w/1600+')'
+   }
+  }
+ }
  if(practice&&role==='H')fitGuest()
  all('.fit').forEach(m=>m.firstElementChild.style.transform='scale('+m.clientWidth/1600+')')
 }
@@ -53,17 +68,25 @@ function clocks(){
   for(const card of grid.querySelectorAll('.nameTile'))card.hidden=+card.dataset.page!==page
   grid.closest('.drawBoard').querySelector('[data-draw-page]').textContent=(page+1)+' / '+pages
  }
+ for(const wall of all('.questionWall[data-pages]')){
+  const pages=Number(wall.dataset.pages)
+  if(pages<2)continue
+  const page=wall.closest('.coming')||preview?0:Math.floor(Math.max(0,n-Number(wall.dataset.at))/12000)%pages
+  if(wall.dataset.current===String(page))continue
+  wall.dataset.current=page
+  for(const card of wall.children)card.hidden=Number(card.dataset.questionPage)!==page
+  wall.closest('.questionPage').querySelector('[data-question-count]').textContent=(page+1)+' / '+pages
+ }
  for(const c of all('[data-start]'))if(c.textContent!==countdown)c.textContent=countdown
  for(const c of all('[data-break]')){
-  if(!['B01','P06'].includes(v.id)||v.bonus||c.closest('.coming')||preview)continue
-  c.textContent=left?pad(Math.floor(left/60))+':'+pad(left%60):v.id==='P06'?'휴식 종료':'잠시 후 2부를 시작합니다'
+  if(!(v.id==='P01'&&v.step===0||v.id==='P06')||v.bonus||c.closest('.coming')||preview)continue
+  c.textContent=left?pad(Math.floor(left/60))+':'+pad(left%60):v.id==='P06'?'휴식 종료':'곧 2부를 시작합니다'
   c.classList.toggle('ready',!left)
  }
  for(const c of all('[data-clock]')){
   const value=c.closest('.coming')?'':pad(Math.floor(left/60))+':'+pad(left%60)
   if(value!==c.textContent){c.textContent=value;c.classList.toggle('urgent',left<=10&&left>0)}
  }
- for(let c of all('[data-buzz]'))c.textContent=Math.max(0,Math.ceil((v.buzzUntil-n)/1000))+'초'
  for(const c of all('[data-retry]'))c.textContent=Math.max(0,Math.ceil((v.retry-n)/1000))
  if(v.retry&&v.retry<=n){v.retry=0;if(role==='M'){if(v.kind==='clue')v.canSend=v.rep&&v.open&&!v.solved;render()}}
 }
@@ -113,6 +136,12 @@ function connect(){
  src.onerror=()=>{online=false;$('#connection').hidden=false;if(src.readyState===EventSource.CLOSED)setTimeout(init,2000)}
 }
 function receive(next){
+  const handoff=role==='M'&&next.bonus==='bingo'&&v?.bonus==='bingo'&&v.epoch===next.epoch&&v.team===next.team&&next.rep!==v.rep
+  if(handoff){
+   if(panel==='bonusRep')dlg.close()
+   tab=''
+   toast(next.rep?'빙고 팀장이 됐어요.':'팀장이 변경됐어요.')
+  }
   if(next.bonus||v?.bonus)bonusUI.receive(v,next)
   const changed=v?.epoch!==next.epoch
   const showTeams=!changed&&v?.mixMs&&!next.mixMs&&!next.paused
@@ -130,6 +159,7 @@ function receive(next){
   }
   online=true;$('#connection').hidden=true
   if(!next.qa&&tab==='qa')tab=''
+  if(panel==='scores'&&!next.scoreboard){dlg.close();panel=''}
   const update=changed||next.paused!==v?.paused
   const stable=!update&&next.html===v?.html
   const writing=!changed&&v.qa===next.qa&&role==='M'&&document.activeElement?.matches('.mBody input,.mBody textarea')&&v.open===next.open&&v.paused===next.paused&&v.rep===next.rep&&v.submitted===next.submitted&&!next.solved&&next.retry===v.retry&&v.phase===next.phase
@@ -139,12 +169,15 @@ function receive(next){
   else if(!writing&&!bonusUI.arranging)render(update,showTeams)
   else if(!stable){
    if($('.mirror .screen'))$('.mirror .screen').innerHTML=v.html
+   if(writing&&$('.teamRibbon'))$('.teamRibbon').outerHTML=participantScores()
+   if(panel==='scores'&&dlg.open)show('scores')
+   workshopPhotos.sync()
    clocks()
   }
   if(role==='S')updateSlideButtons()
 }
 function login(){
- app.innerHTML=`<form id="join"><div class="brand"><i></i>Air<span>2026 Workshop</span></div><img src="/assets/cover.png" alt="2026 Workshop"><h1>워크샵 입장</h1><p>오늘 함께 사용할 닉네임을 입력해 주세요.</p>
+ app.innerHTML=`<form id="join"><div class="brand"><i></i>Air<span>2026 Workshop</span></div><img src="/assets/cover.webp" alt="2026 Workshop"><h1>워크샵 입장</h1><p>오늘 함께 사용할 닉네임을 입력해 주세요.</p>
  <label for="nickname">닉네임</label>
  <input required id="nickname" name="name" placeholder="닉네임 입력" autocomplete="nickname" maxlength="12" enterkeyhint="go">
  <div class="joinError" role="alert" hidden></div><button class="primary">참여하기</button></form>`
@@ -212,7 +245,7 @@ function practiceTools(){
  const fill=v.kind==='buzz'?'버저 누르기':v.kind==='letter'?'한 줄 열기':v.kind==='clue'?'세 팀 풀이':v.kind==='qa'?'질문 채우기':v.kind==='seat'?'전원 착석':v.kind==='team'?'3팀 제출':'21명 제출'
  return `<div class="hHead simTools"><strong>Air <span>발표 연습</span></strong><small>가상 21명 · 본행사와 분리</small>
  ${cta('ballot','AI 투표 연습')}${btn('auto',icon(v.auto?'pause':'play')+' 자동 참여 '+(v.auto?'켜짐':'꺼짐'),v.auto?'autoOn':'secondary')}
- ${(v.open||v.kind==='qa')&&!v.complete&&!v.buzzUntil&&!v.paused?b('fill',fill):''}${v.repeat?b('replay','다시 연습'):''}
+ ${(v.open||v.kind==='qa')&&!v.complete&&v.buzzTeam==null&&!v.paused?b('fill',fill):''}${v.repeat?b('replay','다시 연습'):''}
  ${b('reset','처음부터')}${b('pause',icon(v.paused?'play':'pause')+(v.paused?' 재개':' 일시정지'))}
  ${openPractice('/screen','연습 스크린')}</div>`
 }
@@ -224,7 +257,7 @@ function side(playlist){
  return tabs+`<div class="seatPick"><select aria-label="가상 참여자" id="guest">${options(v.roster.map(p=>(v.dealt?ab(p.team)+'팀 · ':'')+p.name+(v.dealt&&v.rep[p.team]===p.id?(v.bonus==='bingo'?' (팀장)':' (대표)'):'')),guest)}</select>${openPractice('/m?seat='+guest,'크게 보기')}</div><div class="guestSlot"></div>`
 }
 function runningOrder(s,j,selected,live){
- const section=s.section,rest=s.id==='B01'||s.id==='P06'
+ const section=s.section,rest=s.id==='P06'
  let heading=''
  if(section){
   if(section.part)heading='<h4>'+e(section.part)+'</h4>'
@@ -237,7 +270,7 @@ function runningOrder(s,j,selected,live){
 }
 function restControls(id,live){
  const value=breakDraft[id]??v.breaks?.[id]??10
- return `<label class="restControl">휴식 시간 <input id="breakMinutes" data-field="breakMinutes" data-rest="${id}" type="number" inputmode="numeric" aria-label="휴식 시간(분)" min="1" max="180" step="1" required value="${e(value)}">분</label>`+(live?b('breakSet','다시 시작'):'')
+ return `<label class="restControl">${id==='P01'?'2부 시작까지':'휴식 시간'} <input id="breakMinutes" data-field="breakMinutes" data-rest="${id}" type="number" inputmode="numeric" aria-label="${id==='P01'?'2부 시작까지':'휴식 시간'}(분)" min="1" max="180" step="1" required value="${e(value)}">분</label>`+(live?b('breakSet','다시 시작'):'')
 }
 function readMinutes(){
  const field=$('#breakMinutes')
@@ -249,45 +282,54 @@ function host(){
  const {id,index,n,step,kind}=v,i=preview?.n??n,peek=index[i],info=index[n],ns=info.steps[step+1]||index[n+1]?.name
  const intro=!preview&&kind==='bonusIntro'
  const nextId=step===info.steps.length-1?index[n+1]?.id:null
- const restId=preview?peek.id:(v.breaks?.[id]?id:nextId)
+ const timerId=(id,k)=>id==='P01'&&k!==0?null:id
+ const restId=preview?timerId(peek.id,preview.step):v.breaks?.[timerId(id,step)]?id:nextId
  const rest=!!v.breaks?.[restId]
- const advancing=preview?(rest?'휴식 시작':'선택한 장으로 이동'):rest&&restId!==id?'휴식 시작':id==='P08'&&step===1?'보너스 게임 보기':v.mixMs?'팀 섞는 중':id==='P01'&&!step&&v.dealt?'추첨 다시 보기':kind==='buzz'?(v.published||v.answerStep===step+1?'정답 공개':'다음 힌트 · '+(step%4===0?4:2)+'점'):id==='OP'?'1부 시작':id==='T01'?'타운홀 목차':id==='T18'?'휴식 시작':id==='B01'?'2부 시작':id==='T09'&&step===1&&!v.hasVotes?'마감 후 다음 장':id==='IN'&&step===1?'본행사 시작':step<info.steps.length-1?info.steps[step+1]:ns?'다음 장':'종료됨'
+ const startLabel=restId==='P01'?'카운트다운 시작':'휴식 시작'
+ const choosing=v.waiting&&!preview
+ const voteOpen=!preview&&kind==='vote'&&v.open
+ const toStandings=(id==='P04'&&step===9)||['P03S','P07S','P08S'].includes(nextId)
+ const advancing=preview?(rest?startLabel:'선택한 장으로 이동'):voteOpen?'투표 마감':id==='P08S'?'보너스 게임 보기':toStandings?'팀별 중간 점수':rest&&restId!==id?startLabel:v.mixMs?'팀 섞는 중':id==='P01'&&!step&&v.dealt?'추첨 다시 보기':kind==='buzz'?(v.published||v.answerStep===step+1?'정답 공개':'다음 힌트 · '+(step%4===0?4:2)+'점'):id==='OP'?'1부 시작':id==='T01'?'타운홀 목차':id==='T09'&&step===1&&!v.hasVotes?'마감 후 다음 장':id==='IN'&&step===1?'본행사 시작':step<info.steps.length-1?info.steps[step+1]:ns?'다음 장':'종료됨'
  const playlist=index.map((s,j)=>runningOrder(s,j,i,n)).join('')
  let controls=''
  if(v.canCollect&&!v.published){
   if(!v.open)controls=b('toggle','다시 열기')
   if(v.open&&kind==='clue'&&v.phase<3)controls+=b('unlock',['1차 힌트','2차 힌트','지원 허용'][v.phase])
-  if(v.open)controls+=b('extend','+30초')
+  if(v.open&&kind!=='vote')controls+=b('extend','+30초')
  }
- if(id==='T17')controls+=b('qaClose',v.qaClosed?'질문 접수 재개':'질문 접수 종료')+b('questions','질문 선택')
+ if(id==='T17')controls+=b('questions','전체 질문 '+v.questions.length+'개')
+ if(id==='P01'&&!step&&!preview)controls+=b('roster','입장 명단')
+ if(id==='P08X'&&!preview&&v.dealt)controls+=b('bonusRep','팀장 변경')
  if(v.canShuffle)controls+=b('shuffle','다시 섞기')
  if(kind==='buzz'){
-  if(v.buzzTeam!=null)controls+=cta('yes',id==='P07'?ab(v.buzzTeam)+'팀 정답 · +7점':'정답')+b('no','오답')+'<b data-buzz></b>'
+  if(v.buzzTeam!=null)controls+=cta('yes',id==='P07'?ab(v.buzzTeam)+'팀 정답 · +7점':'정답')+b('no','오답')
   else if(id==='P07'&&v.lockedTeams&&v.open)controls+=b('rebuzz','버저 다시 열기')
  }
  else if(kind==='gratitude'&&v.featuredLetter!=null)controls+=b('allThanks','전체 메시지 보기')
  else if(kind==='clue'||kind==='seat'&&!v.mixMs)controls+=b('roster','팀별 현황')
- else if(id!=='T09'&&(v.canCollect||v.answers.length))controls+=b('responses','응답 보기')
+ else if(id!=='T09'&&id!=='P04'&&(v.canCollect||v.answers.length))controls+=b('responses','응답 보기')
  else if(id==='IN')controls+=b('roster','입장 현황')+(step===0?cta('start','본행사 시작'):'')
- if(!preview&&(id==='P08'&&step===1||id==='P08X'))controls+=b('skipBonuses','보너스 모두 건너뛰기')
+ if(!preview&&(id==='P08S'||id==='P08X'))controls+=b('skipBonuses','보너스 모두 건너뛰기')
+ if(choosing)controls='<strong>상무님의 답을 누르면 비율과 점수가 공개됩니다.</strong>'
  if(rest)controls=restControls(restId,!preview&&id===restId)+controls
- if(!rest&&!['P13','B01','T18'].includes(id)&&!practice)controls+=b('qr',v.handout?'QR 닫기':'입장 QR')
+ if(!choosing&&!rest&&!['P13','T18'].includes(id)&&!practice)controls+=b('qr',v.handout?'QR 닫기':'입장 QR')
  const text=preview||v
  const responseTotal=v.target?' / '+v.target+(v.byTeam?'팀':'명'):'명'
- const stat=v.mixMs?'잠시 후 자동 공개':v.kind==='seat'?v.roster.filter(p=>p.ready).length+' / '+v.roster.length+'명 착석':v.complete?v.answers.length+responseTotal+' 제출 완료':v.buzz?e(v.buzz):kind==='clue'?v.solved.filter(Boolean).length+' / 3팀 완료':v.canCollect||v.answers.length?'제출 '+v.answers.length+responseTotal:'접속 '+v.online+'명'
- const header=`<div class="hHead"><strong>Air　<span>진행자 콘솔</span></strong><span>${e(v.mode)}　·　${v.part}</span><span class="${v.screens?'online':'off'}">공용 화면 ${v.screens?v.screens+'대 연결':'대기 중'}</span>${document.documentElement.hasAttribute('data-cloud')?'':openPractice('','발표 연습','practiceLink')}${btn('roster',icon('team')+'　접속 '+v.online+'명')}${resetButton()}${b('pause',icon(v.paused?'play':'pause')+(v.paused?' 재개':' 일시정지'))}</div>
+ const stat=id==='P01'&&!step?'입장 '+v.confirmed+'명':v.mixMs?'잠시 후 자동 공개':v.kind==='seat'?v.roster.filter(p=>p.ready).length+' / '+v.roster.length+'명 착석':v.complete?v.answers.length+responseTotal+' 제출 완료':v.buzz?e(v.buzz):kind==='clue'?v.solved.filter(Boolean).length+' / 3팀 완료':v.canCollect||v.answers.length?'제출 '+v.answers.length+responseTotal:'접속 '+v.online+'명'
+ const decision=choosing?`<div class="pickDirector">${b('prev','투표 다시 열기')}${v.options.map((option,i)=>btn('directorChoice:'+i,'<b>'+ab(i)+'</b><span>'+e(option)+'</span>','directorOption')).join('')}</div>`:''
+ const header=`<div class="hHead"><strong>Air　<span>진행자 콘솔</span> <small class="buildTag">v4.4</small></strong><span>${e(v.mode)}　·　${v.part}</span>${compactHostScores()}<span class="${v.screens?'online':'off'}">공용 화면 ${v.screens?v.screens+'대 연결':'대기 중'}</span>${btn('roster',icon('team')+'　접속 '+v.online+'명')}${resetButton()}</div>
  `
  return `<div class="desk ${practice?'sim':''}" data-scene="${peek.id}">${practice?practiceTools():header}
  <div class="hCenter"><aside>${side(playlist)}</aside>
  <div class="hMain"><div class="hint"><strong>${preview?'미리보기':practice?'연습 화면':'공용 화면'}</strong><span>${peek.id}　${e(peek.name)}</span><b>${(preview?.step??step)+1} / ${peek.steps.length}</b></div>
- <div class="monitor">${stage(preview?preview.html:v.html,.49)}</div>
- <div class="hActions">${b(preview?'cancel':'prev',preview?'미리보기 닫기':icon('back')+' 이전')}
- <select id="step" aria-label="세부 단계">${options(peek.steps,preview?.step??step)}</select>${intro?b('advance','이 게임 건너뛰기')+cta('bonusScheduled',v.game==='bingo'?'빙고 시작':'노래 맞히기 시작'):b('nextScene','다음 장 미리보기')+cta(!preview&&v.open&&v.canCollect?'toggle':'advance',e(advancing)+' '+icon('next'))}</div>
- <div class="hStatus"><div class="hStat"><b>${v.paused?'일시정지':v.mixMs?'추첨 중':v.open?'참여 중':v.review?'확인 중':v.published?'발표 완료':v.canCollect?'마감':'진행 중'}　${e(v.title)}</b><span>${!v.mixMs&&(v.until||v.left)?'<span data-clock></span>':''}　${stat}</span></div><div class="hOps">${controls}</div></div></div>
+ <div class="monitor${choosing?' choosing':''}">${stage(preview?preview.html:v.html,.49)}</div>
+ <div class="hActions">${decision||`${b(preview?'cancel':'prev',preview?'미리보기 닫기':icon('back')+' 이전')}
+ <select id="step" aria-label="세부 단계">${options(peek.steps,preview?.step??step)}</select>${intro?b('advance','이 게임 건너뛰기')+cta('bonusScheduled',v.game==='bingo'?'빙고 시작':'노래 맞히기 시작'):b('nextScene','다음 장 미리보기')+cta(!preview&&v.open&&v.canCollect?'toggle':'advance',e(advancing)+' '+icon('next'))}`}</div>
+ <div class="hStatus"><div class="hStat"><b>${v.paused?'일시정지':v.mixMs?'추첨 중':v.open?'참여 중':v.waiting?'상무님 답변 대기':v.published?'발표 완료':v.canCollect?'마감':'진행 중'}　${e(v.title)}</b><span>${!v.mixMs&&(v.until||v.left)?'<span data-clock></span>':''}　${stat}</span></div><div class="hOps">${controls}</div></div></div>
  <div class="right"><div class="notepad"><h3>${preview?'미리보기 · ':''}발표 대본　${e(text.time)}</h3>${speaker(text)}</div>
- <div class="coming">${!preview&&v.next?'<div>'+stage(v.next,.1125)+'</div>':''}<div><small>다음 순서</small><strong>${e(text.script.next||'마지막 장면')}</strong></div></div>
+ <div class="coming">${!preview&&v.next?'<div>'+stage(v.next,.1125)+'</div>':''}<div><small>다음 순서</small><strong>${choosing?'상무님의 선택과 득표율':e(text.script.next||'마지막 장면')}</strong></div></div>
  <div class="shortcuts">${b('notes','대본 크게 보기')+(practice?b('list','진행 순서'):b('links','화면 연결'))}</div></div></div>
- <div class="hFoot">${(practice?btn('list',icon('H')+' 장면 선택'):btn('links',icon('S')+' 공용·참여'))+btn('questions','질문함　'+v.questions.filter(q=>['approved','pending'].includes(q.status)).length)+btn('responses','응답함　'+v.answers.length)+btn('bonusMenu','보너스 게임','bonusLaunch')+btn('scores','점수표')+btn('roster','참석자·팀 관리')+btn('logs','변경 내역')}<span>${id}　·　${e(v.title)}</span></div></div>`
+ <div class="hFoot">${(practice?btn('list',icon('H')+' 장면 선택'):btn('links',icon('S')+' 공용·참여'))+btn('questions','질문함　'+v.questions.length)+btn('responses','응답함　'+v.answers.length)+btn('bonusMenu','보너스 게임','bonusLaunch')+btn('scores','점수표')+btn('roster','참석자·팀 관리')}<span>${id}　·　${e(v.title)}</span></div></div>`
 }
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 const ease='cubic-bezier(.2,.8,.22,1)'
@@ -370,10 +412,12 @@ function render(changed=false,showTeams=false){
   const el=$('[data-field="'+f+'"]')
   if(el){el.focus({preventScroll:true});if(pos[0]!=null)el.setSelectionRange(...pos)}
  }
- if(panel&&dlg.open&&['questions','responses','logs','roster','scores'].includes(panel)&&!a?.matches('input,textarea,select')&&!dlg.querySelector('[data-modified]'))show(panel)
+ if(panel==='bonusRep'&&dlg.open)bonusUI.refreshLeaders()
+ if(panel&&dlg.open&&['questions','responses','roster','scores'].includes(panel)&&!a?.matches('input,textarea,select')&&!dlg.querySelector('[data-modified]'))show(panel)
  // A participant's mirror and the host's upcoming thumbnail never control the room.
  const demoButton=$('.live-S #surface [data-report-next],.monitor [data-report-next]')
  if(demoButton)demoButton.disabled=!preview&&(v.paused||!online)
+ workshopPhotos.sync(v.bonus?null:v.id)
  syncStartLabel();fit();clocks()
  if(changed)reveal()
  if(role==='H'&&!preview&&v.kind==='buzz'&&v.buzzTeam!=null){
@@ -394,6 +438,14 @@ function boxes(head,content){
  if(!dlg.open)dlg.showModal()
 }
 const input=(n,p,limit=65)=>`<input name="${n}" placeholder="${p}" aria-label="${p}" maxlength="${limit}" required>`
+function scoreTable(){
+ const {rows,labels,active}=v.scoreboard
+ const head=rows.map(row=>'<th scope="col">'+e(row.name)+'</th>').join('')
+ const body=labels.map((label,i)=>'<tr'+(active===i?' class="currentGame"':'')+'><th scope="row">'+e(label)+'</th>'+
+  rows.map(row=>'<td>'+row.points[i]+'</td>').join('')+'</tr>').join('')
+ return '<table class="gameScores"><caption>게임별 팀 점수</caption><thead><tr><th scope="col">게임</th>'+head+'</tr></thead><tbody>'+body+
+  '</tbody><tfoot><tr><th scope="row">누적 점수</th>'+rows.map(row=>'<td>'+row.total+'점</td>').join('')+'</tr></tfoot></table>'
+}
 function show(which){
  panel=which
  const rows=v.roster
@@ -403,25 +455,20 @@ function show(which){
   ${v.qr}<a href="/m" target="_blank" rel="noopener">이 노트북에서 참여 화면 열기 ↗</a>
   ${b('qr',v.handout?'입장 QR 닫기':'공용 화면에 QR 표시')+b('remote','외부 공용 화면 링크 복사')}<small>이 링크를 열면 발표를 넘길 수 있어요. 발표용 기기에만 전달하세요.</small>`)
  case 'roster':{
-  if(!v.dealt)return boxes('참석자·팀 관리','<p>2부에 본인 이름을 선택하면 팀 배정과 연결됩니다. 현재 '+rows.filter(p=>p.linked).length+'명 확인</p>'+rows.filter(p=>p.name).map(p=>'<div class="person"><span>'+e(p.name)+'</span><small>'+(p.online?'접속 중':'미접속')+'</small><b>'+(p.linked?e(p.member):'')+'</b></div>').join(''))
-  return boxes('참석자·팀 관리',`<p>총 ${rows.length}명 · 이름 확인과 착석 여부를 보고 대표를 변경할 수 있어요.</p>${teamsMap(t=>`<section><h3>${ab(t)}팀 · ${e(v.teams[t])}　${rows.filter(p=>p.team===t&&p.online).length}/${rows.filter(p=>p.team===t).length}명 연결</h3>
-  ${rows.filter(p=>p.team===t).map(p=>`<div class="person"><span>${p.online?'●':'○'} ${e(p.member)} ${p.ready?'✓':''}</span><small>${!p.linked?'확인 전':p.online?'접속 중':'미접속'}</small>${btn('rep:'+p.id,v.rep[t]===p.id?'대표 ✓':'대표 지정','tool')}</div>`).join('')}
+  if(!v.dealt)return boxes('참석자·팀 관리','<p>입장 '+v.confirmed+'명 · 로그인한 닉네임으로 팀을 배정합니다.</p>'+rows.map(p=>'<div class="person"><span>'+e(p.name)+'</span><small>'+(p.online?'접속 중':'미접속')+'</small></div>').join(''))
+  return boxes('참석자·팀 관리',`<p>참석 ${rows.length}명 · 팀 대표와 빙고 팀장을 따로 정할 수 있어요.</p>${b('bonusRep','빙고 팀장 변경')}${teamsMap(t=>`<section><h3>${ab(t)}팀 · ${e(v.teams[t])}　${rows.filter(p=>p.team===t&&p.online).length}/${rows.filter(p=>p.team===t).length}명 연결</h3>
+  ${rows.filter(p=>p.team===t).map(p=>`<div class="person"><span>${p.online?'●':'○'} ${e(p.member)} ${p.ready?'✓':''}</span><small>${p.online?'접속 중':'미접속'}</small>${btn('rep:'+p.id,v.rep[t]===p.id?'대표 ✓':'대표 지정','tool')}</div>`).join('')}
   ${v.id==='P08'?'<small>'+(v.solved[t]?'정답 제출 완료':'현재 최대 '+[14,11,8,5][v.support[t]]+'점')+'</small>':''}
   ${v.id==='P08'&&v.phase===3&&v.open&&!v.solved[t]?b('support:'+t,'매니저 지원 · 5점 적용'):''}
   <form data-submit="moment"><input type="hidden" name="team" value="${t}">${input('value','이 팀의 기억에 남는 순간')}<button class="secondary">한마디 기록</button></form></section>`)}`)
  }
- case 'questions':return boxes('질문함',v.questions.map(q=>{
-  const status=({pending:'검토 대기',approved:'승인',hidden:'보류',done:'답변 완료',follow:'추가 확인'})[q.status]
-  const actions=q.status==='approved'?[]:[['approved','승인']]
-  if(q.status!=='hidden')actions.push(['hidden','보류'])
-  if(v.id==='T17'&&q.status==='approved')actions.push(['show','현재 질문 발표'])
-  if(q.status==='approved'||q.status==='follow')actions.push(['done','답변 완료'],['follow','추가 확인'])
-  const note='<form data-submit="answerNote"><input type="hidden" name="key" value="'+q.id+'"><textarea name="value" aria-label="비공개 답변 메모" placeholder="비공개 답변 메모" maxlength="400">'+e(q.note)+'</textarea><button class="secondary">메모 저장</button></form>'
-  return section(e(q.text),'<p>'+(v.questionId===q.id?'발표 중':status)+' · 공감 '+q.count+'</p><div class="buttons">'+actions.map(([a,l])=>b('mod:'+q.id+':'+a,l)).join('')+'</div>'+note)
- }).join('')||'접수된 질문이 없습니다.')
- case 'responses':return boxes('응답함 · '+v.answers.length+'건',v.id==='T09'?'익명 투표입니다. 마감 후 항목별 집계를 확인할 수 있어요.':v.answers.map(r=>section(e(r.value),e(v.teams[r.team]))).join('')||'이 장면의 제출 내역이 없습니다.')
- case 'scores':return boxes('점수표',`<small>인물 퀴즈 · 상무님의 선택 · 프로젝트 · 그림 · 단서 추리${v.board[0].points.length>5?' · 보너스':''}　 /　종합 1위 팀 시상</small>${v.board.map(r=>section(e(r.name)+' · '+r.total+'점',r.points.join('　+　'))).join('')}<details><summary>문제별 내역과 정정</summary>${Object.entries(v.scores).map(([key,row])=>'<p>'+({song:'노래',bingo:'빙고'}[key.split('-')[0]]||key.split('-')[0])+' '+(+key.split('-')[1]+1)+'번　'+row.join(' / ')+'</p>').join('')}<form data-submit="correct"><select name="id"><option>P03</option><option>P04</option><option>P05</option><option value="P07">P07 · 그림</option><option>P08</option>${v.board[0].points.length>5?'<option value="song">노래</option><option value="bingo">빙고</option>':''}</select><select name="team">${options(v.teams,0)}</select>${input('q','문제 번호')+input('points','수정 점수')+input('reason','정정 사유')}<button class="primary">점수 정정</button></form></details>`)
- case 'logs':return boxes('변경 내역',v.logs.map(l=>`<p>${new Date(l.time).toLocaleTimeString('ko-KR')}　${e(l.msg)}</p>`).join('')||'아직 기록이 없습니다.')
+ case 'questions':return boxes('전체 질문 · '+v.questions.length+'개',v.questions.map((q,i)=>section('Q'+(i+1)+'　공감 '+q.count,e(q.text))).join('')||'아직 들어온 질문이 없어요.')
+ case 'responses':return boxes('응답함 · '+v.answers.length+'건',v.id==='P04'?'참여 인원만 표시합니다. 상무님의 답을 선택하면 전체 득표율이 공개됩니다.':v.id==='T09'?'익명 투표입니다. 마감 후 항목별 집계를 확인할 수 있어요.':v.answers.map(r=>section(e(r.value),e(v.teams[r.team]))).join('')||'이 장면의 제출 내역이 없습니다.')
+ case 'scores':{
+  const table=scoreTable()
+  if(role!=='H'||v.bonus)return boxes('팀별 점수표',table)
+  return boxes('팀별 점수표',table+`<details><summary>문제별 내역과 정정</summary>${Object.entries(v.scores).map(([key,row])=>'<p>'+({song:'노래',bingo:'빙고'}[key.split('-')[0]]||key.split('-')[0])+' '+(+key.split('-')[1]+1)+'번　'+row.join(' / ')+'</p>').join('')}<form data-submit="correct"><select name="id"><option>P03</option><option>P04</option><option>P05</option><option value="P07">P07 · 그림</option><option>P08</option>${v.board[0].points.length>5?'<option value="song">노래</option><option value="bingo">빙고</option>':''}</select><select name="team">${options(v.teams,0)}</select>${input('q','문제 번호')+input('points','수정 점수')+input('reason','정정 사유')}<button class="primary">점수 정정</button></form></details>`)
+ }
  case 'notes':{
   const info=v.index[preview?.n??v.n],n=preview?.step??v.step
   return boxes(e(info.id+' · '+info.steps[n]),'<div class="largeScript">'+speaker(preview||v)+'</div>')
@@ -443,24 +490,24 @@ function hits(){
  return v.groups.map((g,i)=>filter!==-1&&filter!==i?'':g.filter(r=>r.join(' ').toLowerCase().includes(query.toLowerCase())).map(([n,d])=>'<details class="project" data-project="'+e(n)+'" '+(expanded.has(n)?'open':'')+'><summary>'+e(n)+'</summary><p>'+e(d)+'</p></details>').join('')).join('')||'검색 결과가 없습니다.'
 }
 const members=()=>details(v.members.map(o=>[o.name,(o.rep?(v.bonus==='bingo'?'팀장':'대표'):'팀원')+(o.ready?' · 착석':'')]))
-const qs=()=>`<h2>질문과 공감</h2><p>승인된 질문만 익명으로 공개됩니다.</p>${field('ask','궁금한 점을 남겨 주세요.',180,true)}${cta('ask','질문 남기기')}${v.questions.map(q=>section(e(q.text),q.status==='approved'?b('like:'+q.id,icon('heart')+' 공감 '+q.count+(q.liked?' ✓':'')):({pending:'검토 중',hidden:'보류',follow:'추가 확인',done:'답변 완료'})[q.status])).join('')}`
+const questionList=(interactive=false)=>v.questions.map((q,i)=>section('Q'+(i+1)+'　'+e(q.text),interactive?b('like:'+q.id,icon('heart')+' 공감 '+q.count+(q.liked?' ✓':'')):'공감 '+q.count)).join('')
+const qs=()=>`<h2>질문과 공감</h2><p>질문은 익명으로 바로 공개됩니다. 개인 정보와 고객 정보는 제외해 주세요.</p>${field('ask','궁금한 점을 남겨 주세요.',180,true)}${cta('ask','질문 남기기')}<h3>전체 질문 ${v.questions.length}개</h3>${questionList(true)}`
 function panelMobile(){
  const k=v.kind,title=`<h2>${e(v.heading)}</h2>`,text=details(v.detail),send=cta('answer','제출하기')
  const normal=title+(v.visual||art(v.art))+text
  const example=v.example?'<small>'+(v.visual?'AI 예시 사진 · 정답도 연습용입니다.':'예시 퀴즈 · 가상 사연')+'</small>':''
  if(v.paused)return '<h2>잠시 후 이어집니다.</h2>'+art(0)
- if(v.pickName||tab==='identify'&&v.nameOptions)return '<h2>내 이름을 선택해 주세요.</h2><p>2부 팀 배정에 사용해요. 1부 닉네임은 그대로 유지됩니다.</p><div class="namePicker">'+v.nameOptions.map(o=>b('myName:'+o.index,e(o.name))).join('')+'</div>'+(v.pickName?b('guestName','명단에 없어요 · 닉네임으로 참여'):b('main','선택 취소'))
- const changeName=v.nameOptions?.length?b('identify','이름 다시 선택'):''
- if(v.bonus)return tab==='team'?'<h2>'+e(v.teamName)+'</h2>'+members():bonusUI.phone()
- if(k==='seat'&&!v.members)return '<h2>오늘, 누구와 한 팀일까요?</h2><p>이름을 섞고 있어요. 잠시 후 이곳에서 내 팀을 확인해 주세요.</p>'+changeName
- if(v.id==='P01'&&v.step===0)return '<h2>'+e(v.me)+'님, 이름을 확인했어요.</h2><p>곧 세 팀을 뽑습니다. 같은 팀이 된 분들을 찾아 주세요.</p>'+changeName
+ if(v.recap)return participantStandings()
+ if(v.bonus)return tab==='team'?'<h2>'+e(v.teamName)+'</h2>'+members()+(v.bonus==='bingo'&&v.rep?b('bonusRep','팀장 넘기기'):''):bonusUI.phone()
+ if(k==='seat'&&!v.members)return '<h2>오늘, 누구와 한 팀일까요?</h2><p>닉네임을 섞고 있어요. 잠시 후 이곳에서 내 팀을 확인해 주세요.</p>'
+ if(v.id==='P01'&&v.step===0)return '<div class="mobilePlay"><img src="/assets/part2.webp" alt="Team Building"><div><span>2부 시작 </span><b data-break></b><span> 전</span></div><p>'+e(v.detail)+'</p><p>'+e(v.me)+'님, 이 닉네임으로 팀에 배정돼요.</p></div>'
  if(tab==='qa')return qs()
  if(tab==='team'&&v.members)return '<h2>'+e(v.teamName)+'</h2>'+members()
- if(v.id==='P06')return title+text+'<strong class="mobileRestClock" data-break></strong><p>'+e(v.sub)+'</p>'
+
  if((tab==='search'||k==='browse')&&v.groups)return `<h2>프로젝트 61개</h2><input id="search" type="search" aria-label="프로젝트 검색" value="${e(query)}" placeholder="프로젝트 검색"><select id="filter" aria-label="영역">${options(['전체 영역',...v.parts],filter+1)}</select><div id="hits">${hits()}</div>`
- if(k==='entry')return `<div class="mCover"><img class="poster" src="/assets/cover.png" alt="2026 Workshop"></div><h2>${e(v.me)}님, 반갑습니다.</h2><div class="entryTime">12월 22일 오후 ${new Date(v.startsAt+9*3600000).getUTCHours()-12}시 시작까지<strong data-start></strong></div>${practice?'':b('rename','닉네임 변경')}`
+ if(k==='entry')return `<div class="mCover"><img class="poster" src="/assets/cover.webp" alt="2026 Workshop"></div><h2>${e(v.me)}님, 반갑습니다.</h2><div class="entryTime">12월 22일 오후 ${new Date(v.startsAt+9*3600000).getUTCHours()-12}시 시작까지<strong data-start></strong></div>${practice?'':b('rename','닉네임 변경')}`
  if(k==='agenda')return title+'<ol class="mAgenda">'+v.detail.map(([no,name])=>'<li><b>'+e(no)+'</b>'+e(name)+'</li>').join('')+'</ol>'
- if(k==='townCover')return '<div class="mTownCover"><img src="/assets/town-01.png" alt="01">'+title+text+'</div>'
+ if(k==='townCover')return '<div class="mTownCover"><img src="/assets/town-01.webp" alt="01">'+title+text+'</div>'
  if(k==='program')return '<div class="mProgram">'+v.program.map(({label,name,time,art:n})=>n!==undefined?
   '<div><div class="mWhen">'+e(label)+'<b>'+e(time)+'</b></div>'+art(n,86)+'<h2>'+e(name)+'</h2></div>':
   '<div class="mRest">'+e(name)+'<b>'+e(time)+'</b></div>').join('')+'</div>'
@@ -472,8 +519,8 @@ function panelMobile(){
   const figures=edit?text:`<div class="feeCompare"><div><span>${e(left[0])}</span><strong>${e(left[1])}</strong></div><b>${passed?'=':'≠'}</b><div><span>${e(right[0])}</span><strong>${e(right[1])}</strong></div></div>`
   return title+`<div class="mFees ${passed?'correct':edit?'source':'mismatch'}"><b>${e(status)}</b><h3>수수료 수익${edit?'':' 합계'}</h3>${figures}<p>${e(v.sub)}</p></div>`
  }
- if(k==='qa')return normal+(v.qa?cta('qa','질문 남기기 · 공감'):'')
- if(k==='seat')return '<h2>'+e(v.teamName)+' · '+(v.rep?'대표':'팀원')+'</h2><div class="seatList">'+members()+'</div>'+(v.ready?'<p>착석 완료 ✓</p>':cta('seat','착석 완료'))+changeName
+ if(k==='qa')return title+text+(v.questions.length?questionList():'<p>위의 질문·공감에서 첫 질문을 남겨 주세요.</p>')
+ if(k==='seat')return '<h2>'+e(v.teamName)+' · '+(v.rep?'대표':'팀원')+'</h2><div class="seatList">'+members()+'</div>'+(v.ready?'<p>착석 완료 ✓</p>':cta('seat','착석 완료'))
  if(k==='letter')return title+art(3,190)+'<div class="lines">'+v.detail.map(e).join('<br>')+'</div>'+(v.canSend?cta('letter','우리 팀 문장 열기'):v.step<3?'<p>'+ab(v.step)+'팀 차례입니다.</p>':'')
  if(k==='clue'||k==='solution'){
   const cards=[v.card,...(v.extraCards||[])]
@@ -486,20 +533,28 @@ function panelMobile(){
    +(v.solution?section('우리 팀 정답',v.solution.map(e).join('<br>')):v.solved?'<h2>정답입니다!</h2>':ready?codeBox:'<p>팀원들과 순서를 맞추고 대표가 정답을 제출해 주세요.</p>')
    +v.hints.map((h,i)=>section('힌트 '+(i+1),e(h))).join('')+(ready&&v.hintCost?b('hint','힌트 요청'):'')
  }
- if(k==='buzz')return title+v.visual+(v.letters?'<strong class="nameHint">'+e(v.letters)+'</strong>':'')+text+'<h3>'+e(v.buzz)+(v.buzzUntil?' <span data-buzz></span>':'')+'</h3>'+(v.canSend?btn('buzz','버저 누르기','buzzer'):'')
+ if(k==='buzz')return title+v.visual+(v.letters?'<strong class="nameHint">'+e(v.letters)+'</strong>':'')+text+'<h3>'+e(v.buzz)+'</h3>'+(v.canSend?btn('buzz','버저 누르기','buzzer'):'')
  if(k==='gratitude'){
   const focus=v.detail[v.featuredLetter]
   return title+(v.sampleLetters?'<small>연습용 예시 메시지</small>':'')+'<div class="mobileThanks">'+
    (focus?'<p>'+e(focus)+'</p>':v.detail.map(t=>'<p>'+e(t)+'</p>').join(''))+'</div>'
  }
  if(k==='dinner')return '<div class="dinnerMobile"><b>Next Session</b>'+title+v.visual+text+'</div>'
+ if(k==='decision'){
+  if(v.waiting)return title+'<div class="waitingChoices">'+v.detail.map((opt,i)=>'<div><b>'+ab(i)+'</b>'+e(opt)+'</div>').join('')+'</div><h3>투표 마감 · 상무님의 답을 기다리고 있어요.</h3>'+
+    (v.own?'<p>내 선택　'+ab(v.own.pick)+' · '+e(v.own.value)+'</p>':'')
+  const {choice,options,percent,counts,total}=v.live
+  return '<small class="answerKicker">상무님의 선택</small><h2>'+ab(choice)+' · '+e(options[choice])+'</h2><div class="votedResult">'+
+   options.map((opt,i)=>'<div class="'+(choice===i?'selectedVote':'')+'"><div><b>'+ab(i)+' · '+e(opt)+'</b><strong>'+percent[i]+'%</strong></div><div class="ratioBar"><i style="width:'+percent[i]+'%"></i></div><small>'+counts[i]+'명</small></div>').join('')+
+   '</div><p>'+total+'명 중 '+counts[choice]+'명 정답</p>'+section(v.hit==null?'미응답':v.hit?'정답이에요!':'아쉬워요','이번 문제에서 우리 팀이 '+v.points+'점을 받았어요.')
+ }
  if(k==='vote'||k==='who'){
-  const abLive=v.live?'<div class="liveRatio"><div><b>A　'+v.live.percent[0]+'%</b><b>B　'+v.live.percent[1]+'%</b></div><div class="voteTrack"><i style="width:'+v.live.percent[0]+'%"></i><i style="width:'+v.live.percent[1]+'%"></i></div><small>'+v.live.total+'명 참여</small>'+(v.submitted?'<div class="liveLabels">'+v.detail.map((option,i)=>'<span>'+ab(i)+' · '+e(option)+'　'+v.live.counts[i]+'명</span>').join('')+'</div>':'')+'</div>':''
   const story=example+(v.visual||'')+(v.story?'<div class="phoneTmi">'+details(v.story)+'</div>':'')
   const choices=k==='vote'?v.detail:v.opts
   const list=choices?picker(choices):select('who',['이름을 선택하세요',...v.people],'정답')
   const picked=v.own&&(k==='vote'?ab(v.own.pick)+' · '+v.own.value:choices?choices['ABC'.indexOf(v.own.value)]:v.own.value)
-  return title+story+abLive+(v.open&&!v.submitted?list+cta('answer','내 선택 제출')+'<small>정답자 한 명당 팀에 1점</small>':section(v.submitted?'제출 완료':'마감되었습니다.',e(picked||'')))
+  const answers=v.open&&!v.submitted?list+cta('answer','내 선택 제출')+'<small>'+(k==='vote'?'상무님이 고르실 답을 예상해 주세요.':'맞힌 사람마다 우리 팀에 1점')+'</small>':section(v.submitted?'제출 완료':k==='vote'?'투표 마감':'마감되었습니다.',e(picked||''))
+  return title+story+answers
  }
  if(['team','poll'].includes(k)){
   if(!v.open||v.submitted&&!edit)return title+section(v.submitted?'제출 완료':'마감되었습니다.',e(v.own?.value||(!v.open?'응답을 마감했습니다.':'우리 팀 제출 완료')))+(v.open&&v.id[0]==='T'?b('edit','내 답 수정'):'')
@@ -513,16 +568,42 @@ function panelMobile(){
  }
  return example+normal+(v.points!=null?section(v.hit===null?'미응답':v.hit?'정답이에요!':'아쉬워요','이번 문제에서 우리 팀이 '+v.points+'점을 받았어요.'):'')+(v.sub?'<p>'+e(v.sub)+'</p>':'')+resources(v.links)
 }
+// Keep the three live scores visible even when the game content scrolls.
+function compactHostScores(){
+ const board=v.scoreboard
+ if(!board||board.active<0||v.recap)return ''
+ return '<button class="hostScores" data-act="scores" aria-label="팀별 중간 점수표"><small>게임 / 누적</small>'+
+  board.rows.map(r=>'<span><b>'+ab(r.t)+'</b> '+r.points[board.active]+' / '+r.total+'</span>').join('')+'</button>'
+}
+function participantScores(){
+ const board=v.scoreboard
+ if(!board||board.active<0||v.recap)return ''
+ return '<div class="teamRibbon" aria-label="팀별 중간 점수">'+board.rows.map(r=>
+  '<div data-t="'+r.t+'" class="'+(r.t===v.team?'mySide':'')+'"><b>'+ab(r.t)+'</b><strong>'+e(r.name)+'</strong>'+
+  '<span>이번 게임 <em>'+r.points[board.active]+'점</em></span><span>누적 <em>'+r.total+'점</em></span></div>').join('')+'</div>'
+}
+function participantStandings(){
+ const {active,labels}=v.scoreboard
+ return '<div class="personalRanks"><small>'+e(labels[active])+'</small><h2>팀별 중간 점수</h2>'+
+  v.ranking.map(r=>'<div data-t="'+r.t+'" class="'+(r.t===v.team?'mySide':'')+'"><strong>'+(r.tied?'공동 ':'')+r.rank+'위</strong><b>'+ab(r.t)+'</b><h3>'+e(r.name)+'</h3>'+
+   '<span>이번 게임 <em>'+r.points[active]+'점</em></span><span>누적 <em>'+r.total+'점</em></span></div>').join('')+
+  (v.id==='P06'&&!v.bonus?'<div class="mobileRestClock" data-break></div><p>'+e(v.detail)+'</p><p>'+e(v.sub)+'</p>':'<p>누적 점수가 같으면 공동 순위입니다.</p>')+'</div>'
+}
 function mobile(){
- if(v.kind==='break'&&!v.paused)return '<div class="mobileBreak">'+v.html+'</div>'
+ const beforeGame=!v.bonus&&(!v.id.startsWith('P')||v.id==='P01'&&v.step===0)
+ const interactive=v.bonus||v.recap||tab==='team'||(v.id==='P03'&&v.result)||['team','who','vote','decision','buzz','clue','solution','letter'].includes(v.kind)
+ const mode=!beforeGame?(interactive?'gameView':'gameSlide'):tab==='qa'?'townQA':tab==='search'||v.kind==='poll'?'townActivity':'townSlide'
+ const extras=beforeGame&&!tab?((v.kind==='entry'&&!practice?btn('rename','닉네임 변경','headAction wideOnly'):'')+(v.links?.length?btn('sources','자료 보기','headAction wideOnly'):'')):''
+
  const back=tab?btn('main',icon('back',17)+' 돌아가기','headAction'):''
- const shortcut=tab?back:v.qa?(v.groups&&v.kind!=='browse'?btn('browse','프로젝트','headAction'):'')+btn('qa',icon('heart',17)+' 질문·공감','headAction'):v.members&&!v.finish&&(v.id!=='P13'||v.bonus)?btn('team',icon('team',17)+' 내 팀','headAction'):''
+ const shortcut=tab?back:v.recap?'':v.bonus==='bingo'&&v.rep?btn('bonusRep',icon('team',17)+' 팀장 변경','headAction'):v.qa?(v.groups?btn('browse','프로젝트','headAction wideOnly'):'')+btn('qa',icon('heart',17)+' 질문·공감','headAction'):v.members&&!v.finish&&(v.id!=='P13'||v.bonus)?btn('team',icon('team',17)+' 내 팀','headAction'):''
  const label=v.kind==='bonusIntro'?'보너스 게임':v.chapterNo?v.part+' · '+v.chapterNo:v.kind==='townCover'?'Part 1':v.kind==='agenda'?'Part 1 · Town Hall':v.name
- const timer=v.id!=='P06'&&!v.mixMs&&(v.until||v.left)?'<span data-clock></span>':e(v.idx||'')
- const live=v.html?`<div class="mirror fit" aria-hidden="true">${stage(v.html)}</div>`:''
- const complete=v.complete&&!tab&&!v.paused?'<p class="allDone" role="status">'+(v.byTeam?'세 팀 모두':v.target+'명 모두')+' 제출했어요. 잠시만 기다려 주세요.</p>':''
- return `<div class="phone"><header class="mTop"><strong>${e(v.teamName||'2026 Workshop')}</strong><span>${e(v.me)}${v.teamName?(v.rep?(v.bonus==='bingo'?' · 팀장':' · 대표'):' · 팀원'):''}</span><small>연결됨</small>${shortcut}</header>
- <div class="participant">${live}<div class="mBody"><div class="eyebrow">${e(label)}<b>${timer}</b></div>${panelMobile()}${complete}</div></div></div>`
+ const timer=v.id!=='P06'&&v.id!=='P01'&&!v.mixMs&&(v.until||v.left)?'<span data-clock></span>':e(v.idx||'')
+ const live=mode!=='gameView'&&v.html?`<div class="mirror fit"${mode==='townSlide'||mode==='gameSlide'?'':' aria-hidden="true"'}>${stage(v.html)}</div>`:''
+ const seatBar=mode==='gameSlide'&&v.kind==='seat'&&v.members?'<div class="seatBar"><b>'+e(v.teamName)+' · '+(v.rep?'대표':'팀원')+'</b>'+ (v.ready?'착석 완료 ✓':cta('seat','착석 완료'))+'</div>':''
+ const complete=v.complete&&!tab&&!v.paused?'<p class="allDone" role="status">'+(v.byTeam?v.target+'팀 모두':v.target+'명 모두')+' 제출했어요. 잠시만 기다려 주세요.</p>':''
+ return `<div class="phone"><header class="mTop"><strong>${e(v.teamName||'2026 Workshop')}</strong><span>${e(v.me)}${v.teamName?(v.rep?(v.bonus==='bingo'?' · 팀장':' · 대표'):' · 팀원'):''}</span>${v.scoreboard?btn('scores','점수표','headAction scoreAction'):'<small>연결됨</small>'}${extras}${shortcut}</header>
+ ${beforeGame?'':participantScores()}<div class="participant ${mode}" data-kind="${e(v.kind||'page')}" data-scene="${e(v.id)}">${live}${seatBar}<div class="mBody"><div class="eyebrow">${e(label)}<b>${timer}</b></div>${panelMobile()}${complete}</div></div></div>`
 }
 async function previewAt(n,step){
  if(v.bonus)return
@@ -541,7 +622,7 @@ function move(n,step,confirm=false){
  if(!v.index[n]?.steps[step])return
  if(v.n===n&&v.step===step)return
  const fields={id:v.index[n].id,step,confirm}
- if($('#breakMinutes')?.dataset.rest===fields.id){
+ if(step===0&&$('#breakMinutes')?.dataset.rest===fields.id){
   fields.minutes=readMinutes()
   if(fields.minutes==null)return
  }
@@ -551,7 +632,7 @@ function move(n,step,confirm=false){
 function advance(dir=1){
  if(v.bonus)return
  if(preview)return move(preview.n,preview.step)
- if(v.mixMs&&dir>0)return
+ if((v.mixMs||v.waiting)&&dir>0)return
  if(dir===1&&v.kind==='buzz'&&v.published)return move(v.n,v.answerStep)
  if(dir<0&&v.id==='T10'&&!v.step&&!v.hasVotes)return move(v.n-1,0)
  const i=v.step+dir
@@ -561,7 +642,7 @@ function advance(dir=1){
 async function dispatch(cmd){
  const [a,j,k]=cmd.split(':')
  if(/^(bonus|song|bingo)/.test(a))return bonusUI.dispatch(a,j)
- if(['questions','roster','logs','links','notes','scores','responses'].includes(a))return show(a)
+ if(['questions','roster','links','notes','scores','responses'].includes(a))return show(a)
  switch(a){
  case 'dismiss':dlg.close();return
  case 'phone':case 'list':phoneMode=a==='phone';break
@@ -589,13 +670,14 @@ async function dispatch(cmd){
  case 'skipBonuses':return move(v.index.findIndex(s=>s.id==='P08B'),0)
  case 'breakSet':{
   const minutes=readMinutes()
-  if(minutes!=null)return action('breakTime',{minutes},minutes+'분 휴식을 시작했습니다.')
+  if(minutes!=null)return action('breakTime',{minutes},v.id==='P01'?'2부 시작까지 '+minutes+'분입니다.':minutes+'분 휴식을 시작했습니다.')
   return
  }
  case 'start':return move(v.index.findIndex(s=>s.id==='OP'),0)
- case 'qaClose':case 'pause':case 'extend':case 'seat':case 'buzz':case 'rebuzz':case 'letter':return action(a)
+ case 'pause':case 'extend':case 'seat':case 'buzz':case 'rebuzz':case 'letter':return action(a)
  case 'allThanks':return action('feature',{index:-1})
  case 'toggle':return action(v.open?'close':'open')
+ case 'directorChoice':if(!preview&&v.waiting&&role==='H')return action(a,{pick:+j});return
  case 'yes':case 'no':return action('judge',{ok:a==='yes',team:v.buzzTeam})
  case 'qr':dlg.close();return action('qr')
  case 'remote':{
@@ -603,22 +685,11 @@ async function dispatch(cmd){
    try{await navigator.clipboard.writeText(url);toast('공용 화면 링크를 복사했습니다.')}catch{boxes('공용 화면 링크',`<input value="${e(url)}" readonly>`)}return
  }
  case 'rep':await action('rep',{player:+j},'대표를 변경했습니다.');return show('roster')
- case 'mod':await action('question',{key:j,action:k});return show('questions')
  case 'unlock':return action('unlock')
+ case 'sources':return boxes('참고 자료',resources(v.links).replace('<details','<details open'))
  case 'support':return boxes('매니저 지원을 적용할까요?',cta('supportOk:'+j,ab(+j)+'팀 최대 5점 적용'))
  case 'supportOk':dlg.close();return action('support',{team:+j})
- case 'team':case 'qa':case 'identify':tab=a;break
- case 'guestName':
-  tab=''
-  return action('identify',{guest:true},'닉네임으로 팀에 참여했습니다.')
- case 'myName':{
-  const selected=v.nameOptions?.find(n=>n.index===+j)
-  if(!selected)return
-  return boxes('내 이름 확인','<p>'+e(selected.name)+'님이 맞으신가요?</p>'+b('dismiss','취소')+cta('confirmName:'+j,'내 이름 선택'))
- }
- case 'confirmName':
-  dlg.close();tab=''
-  await action('identify',{member:+j},'이름을 확인했습니다.');return
+ case 'team':case 'qa':tab=a;break
  case 'main':tab='';break
  case 'browse':tab='search';break
  case 'choice':drafts[draftKey()+'pick']=+j;break
@@ -674,6 +745,8 @@ document.addEventListener('toggle',ev=>{
  if(name){if(ev.target.open)expanded.add(name);else expanded.delete(name)}
 },true)
 document.addEventListener('click',ev=>{
+ const director=ev.target.closest('.monitor.choosing [data-option]')
+ if(director&&role==='H'&&!preview&&v.waiting)return action('directorChoice',{pick:+director.dataset.option})
  const letter=ev.target.closest('.monitor [data-letter]')
  if(letter&&role==='H'&&!preview&&v.kind==='gratitude')return action('feature',{index:Number(letter.dataset.letter)})
  const demo=ev.target.closest('[data-report-next]')
@@ -698,7 +771,7 @@ document.addEventListener('keydown',ev=>{
  if(practice&&role==='H'&&['ArrowLeft','ArrowRight'].includes(ev.key)&&!ev.repeat){ev.preventDefault();return advance(ev.key==='ArrowRight'?1:-1)}
  if(role==='H'&&['ArrowLeft','ArrowRight'].includes(ev.key)&&(!v.open||v.kind==='buzz')){
   const dir=ev.key==='ArrowRight'?1:-1
-  if(v.buzzTeam!=null||dir===1&&v.kind!=='buzz'&&(v.id.startsWith('P')||v.id==='B01'||v.canCollect))return
+  if(v.buzzTeam!=null||dir===1&&v.kind!=='buzz'&&(v.id.startsWith('P')||v.canCollect))return
   advance(dir)
  }
  if(ev.key==='f'&&role!=='M')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
@@ -715,7 +788,7 @@ function updateSlideButtons(){
  if(!slideBar||!v?.nav)return
  for(const button of slideBar.querySelectorAll('[data-slide]')){
   const dir=+button.dataset.slide
-  button.disabled=v.paused||v.nav[dir>0?'forward':'back']===null
+  button.disabled=v.paused||v.buzzTeam!=null||v.nav[dir>0?'forward':'back']===null
  }
 }
 function showSlides(){
@@ -726,8 +799,9 @@ function showSlides(){
 async function slide(dir){
  if(!v?.nav||v.bonus||pending?.epoch===v.epoch||!online)return
  if(v.mixMs&&dir>0)return
+ if(v.waiting&&dir>0)return toast('진행자가 상무님의 답을 선택하면 결과가 공개됩니다.')
  if(v.paused)return toast('일시정지를 해제한 뒤 이동해 주세요.')
- if(v.buzzUntil)return toast('팀의 답변이 끝나면 이동할 수 있어요.')
+ if(v.buzzTeam!=null)return toast('팀의 답변이 끝나면 이동할 수 있어요.')
  const prompt=v.nav[dir>0?'forward':'back']
  if(prompt===null)return toast(dir>0?'마지막 화면입니다.':'첫 화면입니다.')
  if(confirmStep&&confirmStep.dir!==dir){resetSlides();return}

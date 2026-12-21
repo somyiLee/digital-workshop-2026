@@ -18,7 +18,8 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
   if(!photo||photo==='sample')continue
   const file=path.join(photoDir,photo)
   check(fs.existsSync(file)&&fs.statSync(file).isFile(),photo+' 사진 파일을 data/who 폴더에서 확인해 주세요.')
-  photos.set(index,file)
+  // Keep one copy in memory. Every HTTP request still checks role and on-air state.
+  photos.set(index,{bytes:fs.readFileSync(file),ext:path.extname(file)})
  }
  if(!dbPath){
   fs.mkdirSync(path.join(root,'data'),{recursive:true})
@@ -89,13 +90,13 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
   return null
  }
  const setCookie=(res,key,value)=>res.setHeader('Set-Cookie',cookiePrefix+key+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800')
- const files=new Map(['air.css','live.css','workshop.js','workshop.html','hall.css','games.css','bonus.css','bonus.js','music.js',...fs.readdirSync(path.join(root,'public/assets')).filter(n=>n.endsWith('.png')).map(n=>'assets/'+n)].map(f=>['/'+f,path.join(root,'public',f)]))
+ const files=new Map(['air.css','play.css','live.css','workshop.js','photos.js','workshop.html','hall.css','games.css','bonus.css','bonus.js','music.js',...fs.readdirSync(path.join(root,'public/assets')).filter(n=>/\.(png|webp)$/.test(n)).map(n=>'assets/'+n)].map(f=>['/'+f,path.join(root,'public',f)]))
  const mime={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp'}
  const srv=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
   const send=(v,n=200)=>{res.writeHead(n,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
   try{
    const url=new URL(req.url,'http://localhost')
@@ -110,15 +111,14 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
      if(!file||!(auth(req,'H')==='H'||onAir&&(auth(req,'S')==='S'||Number.isInteger(auth(req,'M')))))
       return send({error:'사진을 열 수 없습니다.'},404)
      // Real photos never enter the public assets directory or the practice room.
-     const image=await fs.promises.readFile(file)
-     res.writeHead(200,{'Content-Type':mime[path.extname(file)]})
-     return res.end(image)
+     res.writeHead(200,{'Content-Type':mime[file.ext],'Content-Length':file.bytes.length})
+     return res.end(file.bytes)
     }
     if(route==='/practice/state'){
      const q=url.searchParams
      return send(practice.snapshot(q.get('role'),Number(q.get('seat')),Number(q.get('rev')??-1)))
     }
-    if(route==='/practice/m')res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'")
+    if(route==='/practice/m')res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'")
 
     if(route==='/'){res.writeHead(302,{Location:isLocal?'/host':'/m'});return res.end()}
     if(route==='/events'){
@@ -131,7 +131,7 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
     }
     const file=files.get(['/host','/screen','/m','/practice','/practice/screen','/practice/m'].includes(route)?'/workshop.html':route)
     if(!file)return send({error:'페이지를 찾을 수 없습니다.'},404)
-    if(file.endsWith('.png'))res.setHeader('Cache-Control','private,max-age=86400')
+    if(/\.(png|webp)$/.test(file))res.setHeader('Cache-Control','private, max-age=86400')
     res.writeHead(200,{'Content-Type':mime[path.extname(file)]})
     return fs.createReadStream(file).pipe(res)
    }
@@ -177,7 +177,11 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
   srv.listen(port,bind,()=>{
    const port=srv.address().port,here='http://127.0.0.1:'+port
    // Prefer a Wi-Fi interface when the laptop also has a wired or virtual adapter.
-   const lans=Object.entries(os.networkInterfaces())
+   let interfaces={}
+   if(bind!=='127.0.0.1'){
+    try{interfaces=os.networkInterfaces()}catch{console.warn('Wi-Fi 주소를 자동으로 확인하지 못했습니다. 참여 주소를 직접 확인해 주세요.')}
+   }
+   const lans=Object.entries(interfaces)
     .sort(([a],[b])=>Number(/wi-?fi|wlan|무선/i.test(b))-Number(/wi-?fi|wlan|무선/i.test(a)))
     .flatMap(([,addresses])=>addresses)
     .filter(a=>a.family==='IPv4'&&!a.internal&&!a.address.startsWith('169.254.'))
@@ -196,5 +200,10 @@ if(require.main===module)launch({port:Number(process.env.PORT||(separate?8788:87
  practiceResume:process.argv.includes('--resume-practice')?read('data/practice-program-resume.json'):
   process.argv.includes('--resume-practice-bingo')?read('data/practice-bingo-resume.json'):undefined,
  cookiePrefix:separate?'workshop_v4_':'',dbPath:separate?path.join(root,'data','workshop-v4.sqlite'):undefined,bind:process.argv.includes('--lan')?'0.0.0.0':'127.0.0.1',base:process.env.PUBLIC_ORIGIN}).then(app=>{
+ if(process.platform==='darwin'&&process.argv.includes('--open-host')){
+  require('node:child_process').execFile('/usr/bin/open',[app.origin+'/host'],err=>{
+   if(err)console.warn('브라우저에서 위 진행자 주소를 직접 열어 주세요.')
+  })
+ }
  console.log('Air · 진행자 '+app.origin+'/host\n공용 '+app.origin+'/screen\n참여 '+app.urls.map(u=>u+'/m').join('  '))
 }).catch(e=>{console.error(e.code==='EADDRINUSE'?'이미 같은 포트에 실행 중인 서버가 있습니다.':e);process.exitCode=1})

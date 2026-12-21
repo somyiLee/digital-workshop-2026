@@ -45,10 +45,8 @@ function database(cfg,bucket){
   for(let attempt=0;attempt<40;attempt++){
    const row=await load(heartbeat,cache&&!change&&!attempt)
    const draft=structuredClone(row.state)
-   if(!draft.openVersion){
+   if(draft.attendanceVersion!==2){
     room.upgrade(draft)
-    for(const p of draft.players)p.guest??=(p.member??p.id)>=config.roster.length
-    draft.openVersion=1
     await save(draft)
     continue
    }
@@ -67,7 +65,6 @@ function database(cfg,bucket){
 }
 function resetRoom(s){
  const fresh=initial(config)
- fresh.openVersion=1
  fresh.rev=s.rev
  fresh.generation=s.rev+1
  fresh.epoch=s.epoch+1

@@ -6,7 +6,7 @@ const bonusUI=(()=>{
   panel='bonus'
   boxes('보너스 게임',`<div class="bonusMenu">
    <p>${e(v.id+' · '+v.title)}에서 잠시 멈췄다가 게임이 끝나면 이어서 진행해요.</p>
-   ${v.dealt||v.mixMs?'':'<p class="earlyGame">지금 시작하면 세 팀을 미리 뽑아요. 2부에도 같은 팀으로 진행합니다.</p>'}
+   ${v.dealt||v.mixMs?'':'<p class="earlyGame">닉네임으로 입장한 분만 배정해요. 늦게 참여하면 인원이 적은 팀에 합류합니다.</p>'}
    <section><div class="menuArt bingoIcon" aria-hidden="true">25</div><div><h3>숫자 빙고</h3><p>팀장이 배치하고 A → B → C 순으로 번호 선택<br>먼저 3줄을 완성하면 2점</p>${cta('bonusStart:bingo','빙고 시작')}</div></section>
    <section><div class="menuArt songIcon" aria-hidden="true">♪</div><div><h3>노래 맞히기</h3><p>곡당 1점 · 팀 대표 버저<br>예시 6곡 또는 내 기기 음원</p>${cta('bonusStart:song','노래 맞히기 시작')}</div></section>
   </div>`)
@@ -14,9 +14,13 @@ const bonusUI=(()=>{
  function receive(prev,next){
   syncBingo(prev,next)
   if(drag&&drag.draft!==draft)cancelDrag()
-  if(prev?.bonus==='song'&&(!next.bonus||next.buzzUntil||prev.number!==next.number||
-     next.revealed&&!prev.revealed||prev.open&&!next.open))music.stop()
+  if(prev?.bonus==='song'&&(!next.bonus||next.buzzTeam!=null||prev.number!==next.number||
+     next.recap||next.revealed&&!prev.revealed||prev.open&&!next.open))music.stop()
   if(role!=='H')return
+  if(practice&&prev?.bonus==='bingo'&&next.bonus==='bingo'&&next.turn==null){
+   const t=prev.rep.indexOf(guest)
+   if(t!==-1&&prev.rep[t]!==next.rep[t])guest=next.rep[t]
+  }
   if(prev?.bonus==='song'&&next.bonus==='song'&&next.number!==prev.number)music.next()
   if(!prev?.bonus&&next.bonus)priorPhone=phoneMode
   if(prev?.bonus&&!next.bonus)phoneMode=priorPhone
@@ -196,7 +200,7 @@ const bonusUI=(()=>{
  function status(){
   if(v.bonus==='bingo')return v.winners.length?winner():v.called.length?'이번 번호　'+v.called.at(-1)+'번':v.ready.every(Boolean)?'A팀부터 시작합니다':'배치 완료　'+v.ready.filter(Boolean).length+' / 3팀'
   if(v.revealed)return v.winner!=null?e(v.teams[v.winner])+' 정답 · +1점':'정답 공개'
-  if(v.buzzTeam!=null)return e(v.teams[v.buzzTeam])+' 답변 중　<b data-buzz></b>'
+  if(v.buzzTeam!=null)return e(v.teams[v.buzzTeam])+' 답변 중'
   if(v.locked.length===3)return '모든 팀이 답했어요.'
   if(v.locked.includes(v.team))return '다시 들을 때 도전해 주세요.'
   return v.open?'버저가 열렸어요':'재생을 기다려 주세요.'
@@ -229,20 +233,22 @@ const bonusUI=(()=>{
    <h2>${v.revealed?e(v.answer):'이 노래의 제목은?'}</h2>
    <p role="status">${status()}</p>
    ${v.canSend?btn('songBuzz','버저 누르기','buzzer'):'<div class="phoneDisc" aria-hidden="true">♪</div>'}
-   <p>${v.revealed?'다음 순서를 기다려 주세요.':v.buzzTeam===v.team?'지금 소리 내어 답해 주세요!':v.rep?'버저를 먼저 누르고 5초 안에 답해 주세요.':'팀과 상의하고 대표에게 답을 알려 주세요.'}</p></div>`
+   <p>${v.revealed?'다음 순서를 기다려 주세요.':v.buzzTeam===v.team?'지금 소리 내어 답해 주세요!':v.rep?'버저를 누른 뒤 제목을 말해 주세요.':'팀과 상의하고 대표에게 답을 알려 주세요.'}</p></div>`
  }
+ const leader=t=>v.roster.find(p=>p.id===v.rep[t])
+ const leaderName=t=>e(leader(t)?.member||'참석 대기')
  function hostGrid(){
-  if(v.winners.length)return `<h3>빙고 완성</h3><div class="winNotice">${obj(2,220)}<h2>${winner()}</h2><p>승리한 팀에 2점을 더했어요.</p></div>${cta('bonusQuit',v.scheduledNext?'다음 순서로':'원래 순서로 복귀')}`
+  if(v.winners.length)return `<h3>빙고 완성</h3><div class="winNotice">${obj(2,220)}<h2>${winner()}</h2><p>승리한 팀에 2점을 더했어요.</p></div>${cta('bonusQuit','중간 점수 보기')}`
   if(!v.ready.every(Boolean)){
-   return `<div class="hostPrep"><h3>팀별 준비 상황</h3><p>모두 확정하면 A팀부터 팀장님이 한 번호씩 고릅니다.</p>
+   return `<div class="hostPrep"><h3>팀별 준비 상황</h3><p>${v.rep.some(id=>id==null)?'각 팀에 한 명 이상 필요해요. 닉네임으로 입장해 주세요.':'모두 확정하면 A팀부터 팀장님이 한 번호씩 고릅니다.'}</p>
     ${teamsMap(t=>`<section class="t${t}"><b>${e(v.teams[t])}</b><span>${v.ready[t]?'준비 완료':v.grids[t].filled+' / 25칸'}</span><div><i style="width:${v.grids[t].filled*4}%"></i></div>
-     <small>팀장　${e(v.roster[v.rep[t]].member)}</small></section>`)}
+     <small>팀장　${leaderName(t)}</small></section>`)}
     ${practice?'<small>참여 화면에서 A팀을 직접 배치해 보세요. ‘가상 팀 준비’는 아무 숫자도 없는 판만 채워요.</small>':''}</div>`
   }
-  const captain=v.roster[v.rep[v.turn]]
+  const captain=leader(v.turn)
   return `<div class="hostCaller t${v.turn}">
    <h3>번호 선택 차례</h3>
-   <div class="callerName"><strong>${e(v.teams[v.turn])}</strong><b>${e(captain?.member)} 팀장</b></div>
+   <div class="callerName"><strong>${e(v.teams[v.turn])}</strong><b>${e(captain?.member||'참석 대기')} 팀장</b></div>
    <p>${practice?'참여 화면이 이번 차례의 팀장으로 바뀝니다.':'팀장이 참여 화면에서 번호를 고릅니다.'}</p>
    <div class="callPalette">${palette.map(n=>'<span class="'+(v.called.at(-1)===n?'recent':v.called.includes(n)?'used':'')+'">'+n+'</span>').join('')}</div>
    <div class="calledList"><small>부른 숫자 · ${v.called.length}개</small><p>${v.called.join('　')||'아직 부른 숫자가 없습니다.'}</p></div>
@@ -275,17 +281,24 @@ const bonusUI=(()=>{
   return e(v.id+' · '+v.title)+(t?'　'+Math.floor(t/60)+'분 '+t%60+'초 남음':'')+(v.returnPaused?' · 일시정지':'')
  }
  function hostView(){
+  if(v.recap)return `<div class="desk bonusDesk ${practice?'sim':''}">
+   <div class="hHead"><strong>${e(v.name)}</strong><b>팀별 중간 점수</b>${b('scores','점수표')}</div>
+   <div class="hCenter"><aside><h3>이번 게임</h3>${v.ranking.map(r=>'<div class="bonusScore"><span>'+e(r.name)+'</span><b>'+r.points[v.scoreboard.active]+'점</b></div>').join('')}</aside>
+   <div class="hMain"><div class="hint"><strong>공용 화면</strong><span>누적 순위</span></div><div class="monitor">${stage(v.html,.49)}</div>
+   <div class="hActions">${b('bonusResume','게임 계속하기')}${cta('bonusEnd',v.scheduledNext?'종료하고 다음으로':'종료하고 복귀')}</div></div>
+   <div class="right"><h3>진행 안내</h3><p>이번 게임과 누적 점수를 함께 확인해 주세요. 동점인 팀은 공동 순위로 표시됩니다.</p><div class="cue"><b>종료 후</b>${returnTo()}</div></div></div>
+   <div class="hFoot">${b('links','화면 연결')}<span>접속 ${v.online}명</span></div></div>`
   const bingo=v.bonus==='bingo'
   const fill=bingo?v.grids.some(g=>!g.filled):v.open&&v.buzzTeam==null&&v.locked.length<3
   const sim=btn('auto',icon(v.auto?'pause':'play')+' 자동 참여 '+(v.auto?'켜짐':'꺼짐'),v.auto?'autoOn':'secondary')+
    (fill?b('fill',bingo?'가상 팀 준비':'버저 누르기'):'')+openPractice('/screen','연습 스크린')
-  const summary=`<h3>종합 점수</h3>${v.board.map(row=>'<div class="bonusScore"><b>'+e(row.name)+'</b><span>'+row.total+'점</span></div>').join('')}
-   <div class="repInfo"><h3>${bingo?'팀장':'팀 대표'}</h3>${teamsMap(t=>'<p>'+ab(t)+'팀　'+e(v.roster[v.rep[t]].member)+'</p>')}${b('bonusRep',bingo?'팀장 변경':'대표 변경')}</div>`
+  const summary=`<h3>게임 점수 / 누적</h3>${v.scoreboard.rows.map(row=>'<div class="bonusScore"><b>'+e(row.name)+'</b><span>'+row.points[v.scoreboard.active]+' / '+row.total+'점</span></div>').join('')}
+   <div class="repInfo"><h3>${bingo?'팀장':'팀 대표'}</h3>${teamsMap(t=>'<p>'+ab(t)+'팀　'+leaderName(t)+'</p>')}${bingo?'':b('bonusRep','대표 변경')}</div>`
   const cue=bingo?(v.winners.length?'세 줄을 먼저 완성한 팀 축하드립니다!':v.ready.every(Boolean)?'A팀부터 B팀, C팀 순서로 돌아갈게요. 팀장님은 팀원들과 상의해서 번호 하나를 고르고 ‘부르기’를 눌러 주세요. 세 팀 판에 동시에 표시됩니다. 먼저 세 줄을 완성하면 승리예요!':'팀원들과 상의해서 1부터 50까지 중 숫자 25개를 골라 주세요. 팀장님은 숫자를 원하는 칸으로 끌어다 놓고, 다 채웠으면 배치 확정을 눌러 주세요.'):
-   '노래 앞부분을 짧게 들려드릴게요. 제목을 아는 팀은 대표가 버저를 눌러 주세요. 가장 먼저 누른 팀부터 5초 안에 답해 주시면 됩니다!'
+   '노래 앞부분을 짧게 들려드릴게요. 제목을 아는 팀은 대표가 버저를 눌러 주세요. 가장 먼저 누른 팀부터 답해 주세요!'
   return `<div class="desk bonusDesk ${practice?'sim':''}">
    <div class="hHead ${practice?'simTools':''}"><strong>Air　<span>${practice?'발표 연습':'진행자 콘솔'}</span></strong><b>보너스 게임</b>
-   ${practice?sim:b('links','화면 연결')+resetButton()}${cta('bonusQuit',v.scheduledNext?'게임 종료 및 다음':'게임 종료 및 복귀')}</div>
+   ${practice?sim:b('links','화면 연결')+resetButton()}${bingo?b('bonusRep','팀장 변경'):''}${cta('bonusQuit','게임 종료 · 중간 점수')}</div>
    <div class="hCenter"><aside>${practice?side(summary):summary}</aside>
     <div class="hMain"><div class="hint"><strong>${practice?'연습 화면':'공용 화면'}</strong><span>${v.name}</span><b>${bingo?'5 × 5':'TRACK '+v.number}</b></div>
      <div class="monitor">${stage(v.html,.49)}</div>
@@ -294,28 +307,58 @@ const bonusUI=(()=>{
     </div>
     <div class="right">${bingo?hostGrid():player()}</div>
    </div>
-   <div class="hFoot"><b>${v.scheduledNext?'종료 후 다음 순서':'종료 후 복귀'}</b><strong>${returnTo()}</strong><span>접속 ${v.online}명</span>${practice?b('bonusRep',bingo?'팀장':'팀 대표'):''}</div></div>`
+   <div class="hFoot">${b('scores','점수표')}<b>${v.scheduledNext?'종료 후 다음 순서':'종료 후 복귀'}</b><strong>${returnTo()}</strong><span>접속 ${v.online}명</span>${practice&&!bingo?b('bonusRep','팀 대표'):''}</div></div>`
+ }
+ // Keep the dialog in place across live board edits, including a late check-in.
+ let rosterKey=''
+ function refreshLeaders(force=false){
+  const mobile=role==='M',bingo=v.bonus!=='song'
+  if(mobile&&!v.rep){dlg.close();return}
+  const rows=mobile?v.members.map(p=>({...p,member:p.name,team:v.team})):v.roster
+  const leaders=mobile?{[v.team]:rows.find(p=>p.rep)?.id}:v.bonus?v.rep:v.bingoCaptains
+  const key=JSON.stringify([rows,leaders])
+  if(!force&&key===rosterKey)return
+  rosterKey=key
+  const label=bingo?'팀장':'대표'
+  const group=t=>{
+   const teamRows=rows.filter(p=>p.team===t)
+   return section(e(v.teams[t]),teamRows.map(p=>{
+    const active=p.id===leaders[t]
+    const control=active?'<b class="currentLeader">'+label+' ✓</b>':b('bonusSetRep:'+p.id,mobile?'넘기기':label+' 지정','tool')
+    return '<div class="person"><span>'+e(p.member)+'</span><small>'+(p.online?'접속 중':'미접속')+'</small>'+control+'</div>'
+   }).join('')||'<p>닉네임으로 입장한 참여자가 없어요.</p>')
+  }
+  const y=force?0:dlg.scrollTop
+  boxes(mobile?'우리 팀 · 팀장 변경':bingo?'빙고 팀장 변경':'팀 대표 변경',
+   '<div class="captains">'+(bingo?'<p>'+(v.bonus?'빙고판과 차례, 점수는 그대로 유지돼요.':'빙고 팀장을 바꿔도 다른 게임의 대표는 그대로예요.')+'</p>':'')+
+   (mobile?group(v.team):teamsMap(group))+'</div>')
+  dlg.scrollTop=y
  }
  async function dispatchBonus(a,j){
   const send=(type,data)=>action(type,{serial:v.serial,...data})
   if(a==='bonusMenu')return menu()
   if(a==='bonusScheduled')return action('bonusStart',{game:v.game,scheduled:true})
   if(a==='bonusStart')return action(a,{game:j})
-  if(a==='bonusQuit'){
-   panel='bonusQuit'
-   return boxes('보너스 게임을 종료할까요?',`<p>확정된 점수는 유지하고 ${v.scheduledNext?'다음 순서로 넘어갑니다.':'아래 화면으로 돌아갑니다.'}</p><p><b>${returnTo()}</b></p>${b('dismiss','계속 진행')+cta('bonusEnd',v.scheduledNext?'종료하고 다음으로':'종료하고 복귀')}`)
-  }
+  if(a==='bonusQuit')return action('bonusRecap',{show:true})
+  if(a==='bonusResume')return action('bonusRecap',{show:false})
   if(a==='bonusEnd')return action(a)
   if(a==='bonusRep'){
    panel='bonusRep'
-   return boxes(v.bonus==='bingo'?'팀장 변경':'팀 대표 변경',teamsMap(t=>section(e(v.teams[t]),v.roster.filter(r=>r.team===t).map(p=>'<div class="person"><span>'+e(p.member)+'</span><small>'+(p.online?'접속 중':'미접속')+'</small>'+b('bonusSetRep:'+p.id,v.rep[t]===p.id?(v.bonus==='bingo'?'팀장 ✓':'대표 ✓'):(v.bonus==='bingo'?'팀장 지정':'대표 지정'),'tool')+'</div>').join(''))))
+   return refreshLeaders(true)
   }
-  if(a==='bonusSetRep'){if(await action('rep',{player:+j},v.bonus==='bingo'?'팀장을 변경했어요.':'대표를 변경했어요.'))dlg.close();return}
+  if(a==='bonusSetRep'){
+   const mobile=role==='M',bingo=v.bonus!=='song'
+   const team=mobile?v.team:v.roster.find(p=>p.id===+j)?.team
+   const previous=mobile?v.members.find(p=>p.rep)?.id:(v.bonus?v.rep:v.bingoCaptains)[team]
+   if(mobile&&(!v.rep||draft?.sending))return toast('빙고판 저장 후 다시 눌러 주세요.')
+   if(await action(bingo?'bingoCaptain':'rep',{player:+j,team,previous},bingo?'빙고 팀장을 변경했어요.':'대표를 변경했어요.'))dlg.close()
+   return
+  }
   if(['bingoCell','bingoPut','bingoClear','bingoReady'].includes(a))return editCell(a,+j)
   if(a==='bingoEdit')return send(a,{team:v.team,version:v.boardVersion})
   if(a==='bingoRange'&&v.canCall){allNumbers=!allNumbers;callNumber=null;render();return}
   if(a==='bingoChoose'&&v.canCall){callNumber=callNumber===+j?null:+j;render();return}
-  if(a==='bingoCall'&&v.canCall&&callNumber)return send(a,{number:callNumber})
+  if(a==='bingoCall'&&v.canCall&&callNumber)return send(a,{number:callNumber,version:v.boardVersion})
   if(a==='songBuzz'||a==='songNext')return send(a)
   if(a==='songDemo'){music.reset();return render()}
   if(a==='songStop')return music.stop()
@@ -348,5 +391,5 @@ const bonusUI=(()=>{
   if(ev.target.id==='songTitle')music.current().title=ev.target.value
   if(ev.target.id==='songOffset')music.offset=Number(ev.target.value)
  })
- return {receive,phone,hostView,dispatch:dispatchBonus,get arranging(){return !!drag}}
+ return {receive,phone,hostView,refreshLeaders,dispatch:dispatchBonus,get arranging(){return !!drag}}
 })()

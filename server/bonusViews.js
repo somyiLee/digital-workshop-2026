@@ -1,5 +1,5 @@
 'use strict'
-const {memberName,memberId,members}=require('./teams')
+const {memberName,members,hostRoster,bingoLeaders}=require('./teams')
 const {names,progress,scoreValue,bingoTurn}=require('./bonus')
 module.exports=function bonusViews(room,e){
  const teams=[0,1,2]
@@ -34,7 +34,7 @@ module.exports=function bonusViews(room,e){
  function song(s){
   const b=s.bonus,t=b.buzz?.team
   const tag=b.revealed?b.winner!=null?e(s.teamNames[b.winner])+' 정답　+1점':'정답 공개':
-   t!=null?e(s.teamNames[t])+' 답변 중　<span data-buzz></span>':b.locked.length===3?'다시 들을 준비를 해 주세요.':b.open?'곡명을 알면 대표가 버저를 눌러 주세요.':'노래를 듣고 제목을 맞혀 주세요.'
+   t!=null?e(s.teamNames[t])+' 답변 중':b.locked.length===3?'다시 들을 준비를 해 주세요.':b.open?'곡명을 알면 대표가 버저를 눌러 주세요.':'노래를 듣고 제목을 맞혀 주세요.'
   return `<div class="page bonusPage songStage">
     <div class="bonusKicker">ONE MORE GAME <span>노래 맞히기　·　${String(b.number).padStart(2,'0')}</span></div>
     <div class="tunePair"><div>
@@ -48,28 +48,28 @@ module.exports=function bonusViews(room,e){
  function status(s){
   const b=s.bonus
   const common={id:s.id,step:s.step,rev:s.rev,epoch:s.epoch,bonus:b.kind,serial:b.serial,
-   kind:b.kind,name:names[b.kind],teams:s.teamNames,now:Date.now(),until:0,paused:false,buzzUntil:0}
+   kind:b.kind,recap:!!b.recap,name:names[b.kind],teams:s.teamNames,now:Date.now(),until:0,paused:false}
   if(b.kind==='bingo'){
    const grids=progress(b),turn=bingoTurn(b)
    return {...common,grids,turn,ready:b.ready,called:b.called,winners:b.winners,html:bingo(s,grids,turn)}
   }
   return {...common,number:b.number,open:b.open,revealed:b.revealed,answer:b.revealed?b.answer:undefined,
-   buzzTeam:b.buzz?.team,buzzUntil:b.buzz?.until||0,locked:b.locked,winner:b.winner,html:song(s)}
+   buzzTeam:b.buzz?.team,locked:b.locked,winner:b.winner,html:song(s)}
  }
  function forActor(s,actor,view,online,screens,connection){
   if(actor==='S')return {...view,nav:{back:null,forward:null}}
   const b=s.bonus
-  if(actor==='H')return {...view,...connection,screens,online:online.size,rep:s.rep,board:room.board(s),dealt:true,
+  const leaders=b.kind==='bingo'?bingoLeaders(s):s.rep
+  if(actor==='H')return {...view,...connection,screens,online:online.size,rep:leaders,board:room.board(s),dealt:true,
    title:room.at(s).title,returnName:room.scene(s).name,scheduledNext:b.scheduled?room.index[room.index.findIndex(o=>o.id===s.id)+1].name:undefined,returnPaused:s.paused,
    remaining:s.left||Math.max(0,s.until-b.started),mode:room.conf.mode,
-   roster:s.players.map(p=>({id:p.id,name:p.name,member:memberName(room.conf,p),team:p.team,linked:p.linked,online:online.has(p.id)}))}
+   roster:hostRoster(s,room.conf,online,leaders)}
   const p=s.players[actor],t=p.team
-  if(!p.linked&&p.token)return {...view,me:p.name,pickName:true,
-   nameOptions:s.players.filter(u=>!u.linked&&!u.guest).map(u=>({index:memberId(u),name:memberName(room.conf,u)})).sort((a,b)=>a.name.localeCompare(b.name,'ko'))}
-  const rep=s.rep[t]===actor
-  const canSend=rep&&(b.kind==='bingo'?!b.ready[t]&&!b.called.length:b.open&&!b.buzz&&!b.locked.includes(t))
-  return {...view,team:t,teamName:s.teamNames[t],me:memberName(room.conf,p),rep,canSend,canCall:rep&&view.turn===t,numbers:b.boards?.[t],boardVersion:b.versions?.[t],
-   members:members(s,t).map(u=>({name:memberName(room.conf,u),rep:u.id===s.rep[t]}))}
+  const rep=leaders[t]===actor
+  const canSend=!b.recap&&rep&&(b.kind==='bingo'?!b.ready[t]&&!b.called.length:b.open&&!b.buzz&&!b.locked.includes(t))
+  return {...view,team:t,teamName:s.teamNames[t],me:memberName(room.conf,p),rep,canSend,canCall:!b.recap&&rep&&view.turn===t,numbers:b.boards?.[t],boardVersion:b.versions?.[t],
+   members:members(s,t).map(u=>({name:memberName(room.conf,u),rep:u.id===leaders[t],
+    ...(rep&&b.kind==='bingo'?{id:u.id,online:online.has(u.id)}:{})}))}
  }
  return {status,forActor}
 }

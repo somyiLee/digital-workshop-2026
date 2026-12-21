@@ -47,9 +47,11 @@ fs.mkdirSync(proof,{recursive:true})
    await p.waitForFunction(([id,k])=>v.id===id&&v.step===k&&!preview,[id,step])
   }
   const synced=async(...expected)=>Promise.all([h,s,m].map(p=>p.waitForFunction(([id,step])=>v?.id===id&&v.step===step&&!v.bonus,expected)))
+  const cookies=[]
   const virtual=async i=>{
    const r=await fetch(server.origin+'/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({role:'M',name:'손님'+i})})
    assert(r.ok);await r.text()
+   cookies[i]=r.headers.get('set-cookie').split(';')[0]
   }
   const joinAs=async name=>{
    await m.fill('#nickname',name);await m.keyboard.press('Enter')
@@ -59,7 +61,7 @@ fs.mkdirSync(proof,{recursive:true})
    await m.locator('#nickname').waitFor()
    await h.waitForFunction(()=>v?.id==='IN'&&v?.step===0&&!v.bonus&&v.online===0)
    await s.waitForFunction(()=>v?.id==='IN'&&v.step===0&&!v.bonus)
-   assert(await h.evaluate(()=>v.answers.length===0&&v.questions.length===0&&v.logs.length===0&&v.board.every(row=>row.total===0)&&v.roster.every(r=>!r.name&&!r.linked&&!r.ready)&&v.roster.length===21&&!v.paused&&!v.dealt&&!v.handout&&!v.until))
+   assert(await h.evaluate(()=>v.answers.length===0&&v.questions.length===0&&v.logs.length===0&&v.board.every(row=>row.total===0)&&v.roster.every(r=>!r.name&&!r.linked&&!r.ready)&&v.roster.length===0&&!v.paused&&!v.dealt&&!v.handout&&!v.until))
    await m.reload();await m.locator('#nickname').waitFor()
   }
   await joinAs('운영확인')
@@ -81,8 +83,8 @@ fs.mkdirSync(proof,{recursive:true})
   await joinAs('운영확인')
   await h.waitForFunction(()=>v.roster.length===22)
   await goto(h,'P01')
-  await see(m,'명단에 없어요')
-  await click(m,'guestName');await see(m,'이름을 확인했어요')
+  await m.locator('.mobilePlay').waitFor()
+  assert.equal(await m.locator('.namePicker').count(),0)
   await click(h,'advance');await synced('P01',1)
   await s.waitForFunction(()=>document.querySelectorAll('.dealt .nameTile').length===22,null,{timeout:12000})
   await shot(s,'open-22')

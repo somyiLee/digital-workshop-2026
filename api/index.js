@@ -5,7 +5,7 @@ const {setTimeout:sleep}=require('node:timers/promises')
 const {room,database,presenter,resetRoom}=require('../server/cloud')
 const {join}=require('../server/room')
 let db
-const files={'/music.js':'text/javascript','/bonus.js':'text/javascript','/bonus.css':'text/css','/workshop.js':'text/javascript','/air.css':'text/css','/games.css':'text/css','/hall.css':'text/css','/live.css':'text/css'}
+const files={'/photos.js':'text/javascript','/play.css':'text/css','/music.js':'text/javascript','/bonus.js':'text/javascript','/bonus.css':'text/css','/workshop.js':'text/javascript','/air.css':'text/css','/games.css':'text/css','/hall.css':'text/css','/live.css':'text/css'}
 const refuse=(status,message)=>{throw Object.assign(Error(message),{status})}
 function actor(c,role,s){
  if(role==='H'&&c.ah===s.control)return 'H'
@@ -24,7 +24,7 @@ module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Referrer-Policy','no-referrer')
- res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
  try{
   if(!process.env.WORKSHOP_CONFIG)return send({error:'배포 설정이 필요합니다.'},503)
   const cfg=JSON.parse(process.env.WORKSHOP_CONFIG)
@@ -37,12 +37,12 @@ module.exports=async function handler(req,res){
   const get=req.method==='GET'
   if(get&&route==='/'){res.writeHead(302,{Location:'/m'});return res.end()}
   const html=['/host','/screen','/m'].includes(route)
-  const asset=/^\/assets\/[a-z0-9-]+\.png$/.test(route)
+  const asset=/^\/assets\/[a-z0-9-]+\.(?:png|webp)$/.test(route)
   if(get&&(html||Object.hasOwn(files,route)||asset)){
    const file=path.join(process.cwd(),'public',html?'workshop.html':route)
    if(!fs.existsSync(file))return send({},404)
    if(asset)res.setHeader('Cache-Control','private, max-age=3600')
-   res.writeHead(200,{'Content-Type':asset?'image/png':(html?'text/html':files[route])+'; charset=utf-8'})
+   res.writeHead(200,{'Content-Type':asset?(route.endsWith('.webp')?'image/webp':'image/png'):(html?'text/html':files[route])+'; charset=utf-8'})
    return res.end(html?fs.readFileSync(file,'utf8').replace('<html ', '<html data-cloud '):fs.readFileSync(file))
   }
   if(!['/session','/action','/events','/preview'].includes(route))return send({},404)
@@ -107,7 +107,7 @@ module.exports=async function handler(req,res){
   }
   if(route==='/preview'&&actor(c,a.role,s)==='H'&&room.index.some(x=>x.id===a.id)&&Number.isInteger(a.step)&&room.map[a.id].steps[a.step]){
    const v=presenter(origin)
-   return send({html:v.preview(s,a.id,a.step,active.filter(x=>/^\d+$/.test(x)).length),...v.notes({...s,id:a.id,step:a.step})})
+   return send({html:v.preview(s,a.id,a.step,active.filter(x=>/^\d+$/.test(x)).length),...v.notes({...s,id:a.id,step:a.step,until:0,left:0})})
   }
   refuse(403,'권한이 없습니다.')
  }catch(e){

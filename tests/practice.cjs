@@ -24,7 +24,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
    return r.right>innerWidth+1||r.bottom>innerHeight+1||r.top<0||r.left<0||el.closest('.hOps')&&r.bottom>document.querySelector('.hFoot').getBoundingClientRect().top
   }).map(el=>el.textContent.slice(0,24))),[])
   await at('IN')
-  await h.locator('.practiceLink').waitFor()
+  await h.locator('.hHead').waitFor()
+  assert.equal(await h.locator('.practiceLink').count(),0)
   const live=()=>h.evaluate(()=>[v.epoch,v.id,v.online,v.answers.length,v.rev])
   const before=await live()
   for(const [scene,step,label] of [['P03',6,'AI 예시 사진'],['P05',0,'Saturn'],['P05',4,'K-SOX'],['P05',8,'SARA']]){
@@ -119,10 +120,16 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
   for(const id of ['P02','P03','P04']){
    await jump(id)
    if(id==='P03'){await snap(p,'who-host');await snap(m,'who-phone')}
-   await click('fill');await p.waitForFunction(()=>v.complete)
-   if(id==='P04'){await s.waitForFunction(()=>v.live.total===21);await snap(s,'practice-live-ratio');await snap(p,'vote-host')}
-   assert.equal(await p.evaluate(()=>v.answers.length),id==='P02'?3:21)
-   await fit();await click('toggle');await at(id,1)
+   await click('fill')
+   if(id==='P04'){
+    await s.waitForFunction(()=>v.waiting&&!v.live)
+    await snap(s,'practice-closed');await snap(p,'vote-host')
+    await click('directorChoice:1');await s.waitForFunction(()=>v.live?.total===21)
+   }else{
+    await p.waitForFunction(()=>v.complete)
+    assert.equal(await p.evaluate(()=>v.answers.length),id==='P02'?3:21)
+    await fit();await click('toggle');await at(id,1)
+   }
    await snap(s,'results-'+id);await fit()
    assert(await s.evaluate(()=>[...document.querySelectorAll('.body>*,.sf,.sh')].every(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1})),id)
    assert(await m.evaluate(()=>document.body.scrollWidth<=innerWidth))

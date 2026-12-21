@@ -7,6 +7,6 @@
   },
   "scripts": {
     "start": "node server/main.js",
-    "test": "node --test tests/live.test.js"
+    "test": "node --test tests/live.test.js tests/workshop.test.js tests/attendance.test.js tests/cloud.test.js"
   }
 }

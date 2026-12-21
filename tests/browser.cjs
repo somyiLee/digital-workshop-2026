@@ -32,7 +32,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
  await another.close()
  const desktop=await open('m',1366,768)
  await shot(desktop,'join-wide')
- await desktop.fill('[name=name]','바다');await desktop.keyboard.press('Enter');await see(desktop,'바다님');await shot(desktop,'welcome-wide')
+ await desktop.fill('[name=name]','바다');await desktop.keyboard.press('Enter');await see(desktop,'바다');await shot(desktop,'welcome-wide')
  await desktop.emulateMedia({reducedMotion:'reduce'})
  const same=async(id,step=0)=>Promise.all([h,m,s,desktop].map(pg=>pg.waitForFunction(([id,step])=>!pending&&v.id===id&&v.step===step,[id,step])))
  const jump=async(id,k=0)=>{
@@ -48,7 +48,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
  const config=require('../event.sample.json'),{createRoom,initial}=require('../server/room')
  const room=createRoom(config),views=require('../server/views')(room,[server.origin+'/m'],'test')
  const layouts=room.index.flatMap(o=>o.steps.map((title,step)=>{
-  const draft=initial(config)
+  const draft=initial(config,true)
   draft.id=o.id;draft.step=step
   return {label:o.id+' '+step,html:views.status(draft,0).pubView.html}
  }))
@@ -79,7 +79,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
  console.log(layouts.length+' projector layouts, overflow:',JSON.stringify(overflow))
 
  const mobileFrames=room.index.flatMap(o=>o.steps.map((title,step)=>{
-  const draft=initial(config)
+  const draft=initial(config,true)
   draft.id=o.id;draft.step=step;draft.players[0].name='열두글자까지쓰는닉네임'
   const field=room.at(draft).kind
   if(room.inputs.includes(field))draft.polls[room.qkey(draft)]={open:true,answers:{},locked:[]}
@@ -102,7 +102,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
   },mobileFrames)
   console.log('Personal view',width,'overflow:',JSON.stringify(wide.slice(0,10)));overflow.push(...wide)
  }
- const samples=['T01 0','T02 0','T03 0','T04 1','T06 0','T07 0','T08 0','T09 0','T09 1','T10 0','T10 1','T10 2','T10 3','T10 4','T10 5','T11 0','T11 2','T11 4','T12 2','T13 2','T14 1','T14 2','T14 7','T15 0','T15 1','T16 0','T17 0','B01 0','T02B 0','T08B 0','T11B 0','T16B 0']
+ const samples=['T01 0','T02 0','T03 0','T04 1','T06 0','T07 0','T08 0','T09 0','T09 1','T10 0','T10 1','T10 2','T10 3','T10 4','T10 5','T11 0','T11 2','T11 4','T12 2','T13 2','T14 1','T14 2','T14 7','T15 0','T15 1','T16 0','T17 0','P01 0','T02B 0','T08B 0','T11B 0','T16B 0']
  const contact=await open('screen',1440,810)
  await contact.locator('.qr').waitFor()
  for(let n=0;n<samples.length;n+=4){
@@ -143,9 +143,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
  await click(m,'qa');await m.fill('[data-field="ask"]','개인 작업은 어디서 찾나요?');await click(m,'ask')
  await h.waitForFunction(()=>v.questions.length===1)
  await click(h,'questions')
- const mod=async action=>h.locator('[data-act$=":'+action+'"]').first().click()
- assert.doesNotMatch(await desktop.innerText('body'),/개인 작업은/)
- await mod('approved');await click(h,'dismiss')
+ await see(h,'개인 작업은');await click(h,'dismiss')
+ assert.equal(await desktop.locator('.participant .mBody').isVisible(),false)
  await click(desktop,'qa');await see(desktop,'개인 작업은');await desktop.locator('[data-act^="like:"]').click()
  await click(desktop,'main');await click(m,'main')
  await s.keyboard.press('ArrowRight');await same('T02B');await see(m,'올해 우리가 함께한 일')
@@ -215,36 +214,30 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
  await s.keyboard.press('ArrowRight');await same('T15',1)
  await see(s,'테크톡');await see(m,'아이템 고르기');await see(m,'298 → 300');await shot(s,'rnd-tech');await shot(m,'rnd-phone')
  await s.keyboard.press('ArrowRight');await same('T16')
- await jump('T16B');await click(h,'advance');await same('T17');await click(h,'questions');await mod('show');await see(s,'개인 작업은');await click(h,'dismiss')
- await click(h,'qaClose');await m.waitForFunction(()=>!v.qa)
+ await jump('T16B');await click(h,'advance');await same('T17');await see(s,'개인 작업은')
  await s.keyboard.press('PageDown');await same('T18')
- await click(h,'advance');await same('B01');await m.locator('.mobileBreak').waitFor()
- await m.reload();await m.locator('.mobileBreak').waitFor()
- assert.doesNotMatch(await m.innerText('body'),/대표|점수|우리 팀/)
- await click(h,'advance');await same('P01')
- await m.locator('.namePicker').waitFor()
- assert.equal(await m.locator('.namePicker button').count(),21);await shot(m,'team-pick')
- await click(m,'myName:15');await click(m,'confirmName:15')
- await m.waitForFunction(()=>!v.pickName&&v.me==='정오누리')
- await desktop.waitForFunction(()=>v.nameOptions.length===20)
- await click(desktop,'myName:0');await click(desktop,'confirmName:0')
- await desktop.waitForFunction(()=>v.me==='김채린')
+ await click(h,'advance');await same('P01');await m.locator('.mobilePlay').waitFor()
+ await m.reload();await m.locator('.mobilePlay').waitFor()
+ assert.equal(await m.locator('.namePicker').count(),0)
+ assert.equal(await m.evaluate(()=>v.me),'마루')
+ assert.equal(await desktop.evaluate(()=>v.me),'바다')
+ await shot(m,'team-cover')
  await click(h,'advance');await same('P01',1)
  assert.equal(await m.evaluate(()=>v.team),undefined)
  await see(s,'오늘, 누구와 한 팀일까요?')
  assert.equal(await h.locator('#step option').count(),2)
  assert.equal(await m.locator('[data-act=seat]').count(),0)
  assert.equal(await s.locator('.waiting .nameTile small').count(),0)
- assert.deepEqual(await s.locator('.nameTile span').allTextContents(),config.roster)
+ assert.deepEqual(await s.locator('.nameTile span').allTextContents(),['마루','바다'])
  assert.equal(await s.locator('.openingRoll').count(),0)
  await s.waitForFunction(()=>document.querySelector('.waiting .nameTile')?.getAnimations().some(a=>a.currentTime>1050))
- assert.equal(await s.evaluate(()=>Array.from(document.querySelectorAll('.waiting .nameTile')).filter(el=>el.getAnimations().length).length),21)
+ assert.equal(await s.evaluate(()=>Array.from(document.querySelectorAll('.waiting .nameTile')).filter(el=>el.getAnimations().length).length),2)
  await s.screenshot({path:path.join(proof,'team-mixing.png')})
  await Promise.all([s,h,m,desktop].map(pg=>pg.waitForFunction(()=>v.id==='P01'&&v.step===1&&v.open&&!v.mixMs,null,{timeout:7500})))
- assert.equal(await s.locator('.dealt .nameTile').count(),21)
- assert.equal(await s.locator('.dealt .nameTile small').count(),3)
+ assert.equal(await s.locator('.dealt .nameTile').count(),2)
+ assert.equal(await s.locator('.dealt .nameTile small').count(),2)
  const team=await m.evaluate(()=>v.team)
- assert((await s.locator('.drawGrid section').nth(team).innerText()).includes('정오누리'))
+ assert((await s.locator('.drawGrid section').nth(team).innerText()).includes('마루'))
  await click(m,'seat')
  await m.waitForFunction(()=>v.ready);await shot(m,'team-phone')
  await s.waitForFunction(()=>!document.querySelector('.nameTile').getAnimations().length)
@@ -266,22 +259,27 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
  await jump('P03',10);await shot(s,'who-photo-three')
  await m.setViewportSize({width:390,height:844})
  await jump('P04');await click(m,'choice:0');await click(m,'answer')
- await s.waitForFunction(()=>v.live.percent[0]===100)
+ await h.waitForFunction(()=>v.answers.length===1)
+ assert.equal(await s.evaluate(()=>v.live),undefined)
+ assert.equal(await desktop.locator('.mirror').count(),0)
  await click(desktop,'choice:1');await click(desktop,'answer')
- await Promise.all([m,h,desktop,s].map(pg=>pg.waitForFunction(()=>v.live.total===2&&v.live.percent[1]===50)))
- await shot(s,'vote-live');await shot(m,'vote-submitted')
- await s.waitForFunction(()=>v.step===1&&!v.open,null,{timeout:18000});await same('P04',1)
- assert.equal(await s.evaluate(()=>v.result),true);await shot(s,'vote-answer')
- for(const [step,name] of [[0,'saturn'],[3,'saturn-reveal'],[4,'ksox'],[5,'ksox-hint'],[6,'ksox-letters'],[7,'ksox-reveal'],[8,'sara'],[10,'sara-letters'],[11,'sara-reveal'],[12,'services']]){
+ await same('P04',1)
+ for(const pg of [m,h,desktop,s]){
+  assert(await pg.evaluate(()=>v.waiting&&!v.live&&!v.result))
+  assert.equal(await pg.locator('.voteTrack,.votedResult').count(),0)
+ }
+ await shot(s,'vote-closed');await shot(m,'vote-submitted')
+ await click(h,'directorChoice:1')
+ for(const pg of [m,h,desktop,s])await pg.waitForFunction(()=>v.result&&v.live.percent[1]===50)
+ await shot(s,'vote-answer')
+ for(const [step,name] of [[0,'saturn'],[3,'saturn-reveal'],[4,'ksox'],[5,'ksox-hint'],[6,'ksox-letters'],[7,'ksox-reveal'],[8,'sara'],[10,'sara-letters'],[11,'sara-reveal']]){
   await jump('P05',step)
-  if(step!==12){
-   assert.equal(await s.locator('.projectStrip i').count(),3)
-   assert.equal(await m.locator('.mBody .projectStrip i').count(),3)
-  }
+  assert.equal(await s.locator('.projectStrip i').count(),3)
+  assert.equal(await m.locator('.mBody .projectStrip i').count(),3)
   await shot(s,'project-'+name);await shot(m,'project-'+name+'-mobile')
   if(step===0){
    await shot(h,'project-host')
-   const rep=await h.evaluate(()=>v.roster.find(r=>r.member==='정오누리').id)
+   const rep=await h.evaluate(()=>v.roster.find(r=>r.member==='마루').id)
    await h.evaluate(player=>action('rep',{player}),rep)
    await m.locator('[data-act=buzz]').waitFor()
    await m.setViewportSize({width:320,height:640});await shot(m,'project-buzzer-small')
@@ -320,7 +318,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||path.join(process.env.US
  await jump('P12',1);await click(h,'advance');await same('P13',0)
  await shot(s,'group-photo');await click(h,'advance');await same('P13',1)
  await shot(s,'team-dinner');await shot(m,'team-dinner-mobile')
- console.log('SSE + navigation, Q&A, AI vote, examples, break, teams and prediction timer OK')
+ console.log('SSE + navigation, Q&A, AI vote, examples, break, teams and private prediction and live selection OK')
  assert.deepEqual(overflow,[])
  assert.deepEqual(errors,[])
  }finally{if(browser)await browser.close();server.close()}
