@@ -110,8 +110,16 @@ function createBonus({check,text,log,conf}){
   }else{
    check(!b.revealed,'정답을 이미 공개했습니다.')
    switch(a.type){
+    case 'songStop':
+     check(!b.buzz)
+     break
     case 'songPlay':
      check(!b.buzz)
+     if(a.clip){
+      const {index,seconds}=a.clip
+      check(Number.isInteger(index)&&index>=0&&index<17&&[1,3,5].includes(seconds))
+      b.clip={index,seconds,serial:b.serial+1}
+     }else delete b.clip
      b.open=true;b.locked=[]
      break
     case 'songClose':
@@ -130,6 +138,7 @@ function createBonus({check,text,log,conf}){
     default:check(false)
    }
   }
+  if(a.type!=='songPlay')delete b.clip
   b.serial++
  }
  return {start,handle}

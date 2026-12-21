@@ -23,14 +23,12 @@ function views(room,urls,screenURL){
   const scoreboard=room.scoreboard(s)
   const {active,labels,rows}=scoreboard
   if(view.recap){
-   const sorted=rows.slice().sort((a,b)=>b.total-a.total)
-   const ranking=sorted.map(row=>({...row,rank:sorted.findIndex(other=>other.total===row.total)+1,
-    tied:sorted.filter(other=>other.total===row.total).length>1}))
+   const ranking=rows.slice().sort((a,b)=>b.total-a.total)
    const {clock,rest,...props}=view
    return {...props,ranking,scoreboard,html:games.standings({...scoreboard,ranking},clock,rest)}
   }
-  const strip=rows.map(({t,name,points,total})=>
-   '<div class="scoreTeam" data-team="'+t+'"><b>'+ab(t)+'</b><strong>'+e(name)+'</strong>'+
+  const strip=rows.map(({t,name,points,total,share,rank})=>
+   '<div class="scoreTeam" style="--share:'+share+'" data-rank="'+(total?rank:0)+'" data-team="'+t+'"><b>'+ab(t)+'</b><strong>'+e(name)+'</strong>'+
    '<span>이번 게임 <em>'+points[active]+'점</em></span><span>누적 <em>'+total+'점</em></span></div>').join('')
   const html='<div class="scoreCanvas">'+view.html+'</div><div class="scoreStrip" aria-label="팀별 점수">'+
    '<div class="scoreLabel">팀별 점수<small>'+e(labels[active])+'</small></div>'+strip+'</div>'
@@ -70,17 +68,13 @@ function views(room,urls,screenURL){
    if(!count){
     html=frame(heading,'<div class="qaLive"><div><h2>'+e(x.heading)+'</h2><p>참여 화면에서 질문·공감을 눌러 주세요.</p></div>'+obj(0,428)+'</div>','Town Hall')
    }else{
-    // Keep long questions whole. The projector cycles through every page without moderation.
-    const batch=questions.some(q=>q.text.length>75)?4:6
-    const pages=Math.ceil(count/batch)
-    const cards=questions.map((q,i)=>{
-     const page=Math.floor(i/batch)
-     const font=q.text.length>115?22:q.text.length>75?28:q.text.length>43?26:34
-     return '<article data-question-page="'+page+'"'+(page?' hidden':'')+'><div>Q'+String(i+1).padStart(2,'0')+
-      '<b>공감 '+q.likes.length+'</b></div><p style="font-size:'+font+'px">'+e(q.text)+'</p></article>'
-    }).join('')
-    const body='<div class="questionWall" data-batch="'+Math.min(count,batch)+'" data-pages="'+pages+'" data-at="'+(s.qaStarted||0)+'">'+cards+'</div>'
-    html=frame(heading,body,detail+'　·　공감순',foot('참여 화면에서 질문·공감을 눌러 주세요.',pages>1?'<b data-question-count>1 / '+pages+'</b>':''),'questionPage')
+    const current=Math.max(0,questions.findIndex(q=>q.id===s.focusQuestion))
+    const cards=questions.map((q,i)=>
+     '<button type="button" data-question-id="'+e(q.id)+'" aria-pressed="'+(i===current)+'">'+
+     '<b>Q'+String(i+1).padStart(2,'0')+'</b><span>'+e(q.text)+'</span><small>공감 <strong>'+q.likes.length+'</strong></small></button>'
+    ).join('')
+    const body='<div class="questionWall" role="group" aria-label="공감순 질문">'+cards+'</div>'
+    html=frame(heading,body,detail+'　·　공감순',foot('참여 화면에서 질문을 남기거나 공감을 눌러 주세요.',(current+1)+' / '+count),'questionPage')
    }
   }
   const mixing=room.mixing(s)
@@ -89,6 +83,16 @@ function views(room,urls,screenURL){
    if(mixing)heading='오늘, 누구와 한 팀일까요?'
   }
   if(id==='P02'&&x.result)table('우리 팀의 공통점',teams.map(t=>[s.teamNames[t],s.traits[t]||'미제출']))
+  let storyLines=x.hints,nextHint
+  if(kind==='who'&&x.visual){
+   const clues=conf.who[Math.floor(k/2)].hints||[],shown=p?.hintCount||0
+   if(shown<clues.length)nextHint=shown+1
+   if(shown){
+    storyLines=clues.slice(0,shown)
+    const tips=storyLines.map((line,i)=>'<p><small>0'+(i+1)+'</small>'+e(line)+'</p>').join('')
+    html=html.replace('</b></div><div class="tmiChoices">',()=>'</b>'+tips+'</div><div class="tmiChoices">')
+   }
+  }
   if(id==='P03'&&x.result)({html,heading,detail}=games.whoResult(s,x,rows))
   if(id==='P04'&&k<10){
    const vote=games.vote(s,x,rows)
@@ -152,11 +156,11 @@ function views(room,urls,screenURL){
   }
   if(s.paused)html=`<div class="page flower">${copy('2026 Workshop','잠시 후<br>이어집니다.')}</div>`
   if(s.handout)html+=`<aside class="floatingQR">${urlsQR[s.addresses]||urlsQR[0]}</aside>`
-  const pubView={...(live?{live}:{}),...(kind==='standings'?{recap:true,clock:breakClock,rest:restLabel}:{}),
+  const pubView={...(id==='T17'?{focusQuestion:s.focusQuestion}:{}),...(live?{live}:{}),...(kind==='standings'?{recap:true,clock:breakClock,rest:restLabel}:{}),
    waiting:room.awaitingChoice(s),mixMs:mixing?room.mixMs:undefined,startsAt:schedule.startsAt,phase:s.phase,result:!!x.result||!!live,rev:s.rev,epoch:s.epoch,id,step:k,title:x.title,name:scene(s).name,part:scene(s).part,html,paused:s.paused,until:s.until,left:s.left,finish:s.finish,buzz,buzzTeam:p?.buzz?.team,open:collect,complete,target,byTeam,now:Date.now()}
   // Only these fields may leave the server for a participant.
-  const mobile={heading,detail,kind,story:x.hints,example:x.example,visual:x.visual,letters:x.letters,art,program:x.program,chapterNo:x.chapterNo,sub:x.sub,opts:x.opts,idx:x.idx,prompt:x.prompt,monthly:x.monthly,july:x.july,report:x.report,links:x.links,sampleLetters:x.sampleLetters,featuredLetter:s.featuredLetter}
-  return {pubView:withScores(s,pubView),mobile,p,rows,counts}
+  const mobile={heading,detail,kind,story:storyLines,example:x.example,visual:x.visual,letters:x.letters,art,program:x.program,chapterNo:x.chapterNo,sub:x.sub,opts:x.opts,idx:x.idx,prompt:x.prompt,monthly:x.monthly,july:x.july,report:x.report,links:x.links,sampleLetters:x.sampleLetters,featuredLetter:s.featuredLetter}
+  return {pubView:withScores(s,pubView),mobile,p,rows,counts,nextHint}
  }
  // Previewing never opens the real round or borrows the on-air timer.
  function preview(s,id,step,count){
@@ -170,11 +174,16 @@ function views(room,urls,screenURL){
   }
   if(seconds)draft.until=1
   const initialTime=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
-  return status(draft,count).pubView.html.replaceAll('<span data-clock></span>',initialTime)
+  let html=status(draft,count).pubView.html.replaceAll('<span data-clock></span>',initialTime)
+  // The console is open without a PIN. Managed photos are only fetched on air.
+  if(id==='P03'&&conf.who[Math.floor(step/2)]?.managed){
+   html=html.replace(/<img class="albumPic" data-photo="[^"]+"[^>]*>/,'<div class="albumPic photoPending">사진은 출제할 때 공개됩니다</div>')
+  }
+  return html
  }
  function forActor(s,actor,view,online,screenCount){
   if(s.bonus)return bonus.forActor(s,actor,view,online,screenCount,{urls,screenURL,slot:s.addresses,qr:urlsQR[s.addresses]||urlsQR[0]})
-  const {pubView,mobile,p,rows,counts}=view
+  const {pubView,mobile,p,rows,counts,nextHint}=view
   if(actor==='S')return {...pubView,nav:room.navigation(s)}
   const x=at(s),k=x.kind
   if(actor==='H'){
@@ -182,7 +191,7 @@ function views(room,urls,screenURL){
    let next=deck.scenes[n+1]
    const upcoming=pubView.waiting?null:s.id==='T09'&&s.step===1?null:scene(s).steps[s.step+1]?{id:s.id,step:s.step+1}:next&&{id:next.id,step:0}
    return {...pubView,index:room.index,n,breaks:{P01:schedule.breakMinutes(s,'P01'),P06:schedule.breakMinutes(s,'P06')},...notes(s),next:upcoming?preview(s,upcoming.id,upcoming.step,online.size):null,
-    kind:k,game:x.game,answerStep:x.answerStep,lockedTeams:p?.locked?.length||0,featuredLetter:s.featuredLetter,hasVotes:room.hasVotes(s),review:pubView.waiting,options:pubView.waiting?x.detail:undefined,
+    nextHint,kind:k,game:x.game,answerStep:x.answerStep,lockedTeams:p?.locked?.length||0,featuredLetter:s.featuredLetter,hasVotes:room.hasVotes(s),review:pubView.waiting,options:pubView.waiting?x.detail:undefined,
     canShuffle:k==='seat'&&!pubView.mixMs&&!s.paused&&canDraw(s),dealt:s.drawnAt!=null&&!pubView.mixMs,
     roster:hostRoster(s,conf,online),confirmed:attendees(s).length,bingoCaptains:bingoLeaders(s),
     answers:s.id==='T09'||s.id==='P04'?rows.map(()=>({value:'참여'})):Object.entries(p?.answers||{}).map(([key,r])=>({...r,key})),

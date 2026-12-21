@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="robots" content="noindex,nofollow"><title>사진 등록 · Who Am I?</title>
+ <link rel="icon" href="data:,"><link rel="stylesheet" href="/album.css">
+</head>
+<body>
+ <main>
+  <header><strong>AC Digital　/　2026 Workshop</strong><span id="count"></span></header>
+  <h1>Who Am I? <span>사진 등록</span></h1>
+  <p id="guide">등록 권한을 확인하고 있어요.</p>
+  <div class="tools" hidden>
+   <label>여러 장 선택<input type="file" accept="image/jpeg,image/png,image/webp" id="multiple" multiple></label>
+   <button id="save" disabled>선택한 사진 적용</button>
+  </div>
+  <p id="message" role="status"></p>
+  <div id="cards"></div>
+  <template id="slot">
+   <section>
+    <h2><span></span> <b></b></h2>
+    <div class="photo"><img hidden alt="등록할 사진 미리보기"><small>사진 없음</small></div>
+    <div class="buttons"><label>사진 선택<input type="file" accept="image/jpeg,image/png,image/webp"></label><button type="button" hidden>삭제</button></div>
+   </section>
+  </template>
+ </main>
+ <script src="/album.js"></script>
+</body>
+</html>

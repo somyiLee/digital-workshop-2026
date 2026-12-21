@@ -68,15 +68,6 @@ function clocks(){
   for(const card of grid.querySelectorAll('.nameTile'))card.hidden=+card.dataset.page!==page
   grid.closest('.drawBoard').querySelector('[data-draw-page]').textContent=(page+1)+' / '+pages
  }
- for(const wall of all('.questionWall[data-pages]')){
-  const pages=Number(wall.dataset.pages)
-  if(pages<2)continue
-  const page=wall.closest('.coming')||preview?0:Math.floor(Math.max(0,n-Number(wall.dataset.at))/12000)%pages
-  if(wall.dataset.current===String(page))continue
-  wall.dataset.current=page
-  for(const card of wall.children)card.hidden=Number(card.dataset.questionPage)!==page
-  wall.closest('.questionPage').querySelector('[data-question-count]').textContent=(page+1)+' / '+pages
- }
  for(const c of all('[data-start]'))if(c.textContent!==countdown)c.textContent=countdown
  for(const c of all('[data-break]')){
   if(!(v.id==='P01'&&v.step===0||v.id==='P06')||v.bonus||c.closest('.coming')||preview)continue
@@ -294,10 +285,11 @@ function host(){
  let controls=''
  if(v.canCollect&&!v.published){
   if(!v.open)controls=b('toggle','다시 열기')
+  if(!preview&&v.open&&v.nextHint)controls+=b('whoHint','힌트 '+v.nextHint+' 공개')
   if(v.open&&kind==='clue'&&v.phase<3)controls+=b('unlock',['1차 힌트','2차 힌트','지원 허용'][v.phase])
   if(v.open&&kind!=='vote')controls+=b('extend','+30초')
  }
- if(id==='T17')controls+=b('questions','전체 질문 '+v.questions.length+'개')
+ if(id==='T17')controls+=(!preview&&v.questions.length>1?b('qaPrev','↑ 이전 질문')+b('qaNext','↓ 다음 질문'):'')+b('questions','전체 질문 '+v.questions.length+'개')
  if(id==='P01'&&!step&&!preview)controls+=b('roster','입장 명단')
  if(id==='P08X'&&!preview&&v.dealt)controls+=b('bonusRep','팀장 변경')
  if(v.canShuffle)controls+=b('shuffle','다시 섞기')
@@ -391,6 +383,36 @@ function animateDraw(showTeams){
  })
  if(showTeams)for(const el of grid.querySelectorAll('.teamKey>*,.nameTile small'))arrive(el,8,270,300)
 }
+// One continuous wall. Only the host and projector can change the shared focus.
+function questionStep(dir){
+ const wall=$('.monitor .questionWall,.live-S #surface .questionWall')
+ const cur=wall?.querySelector('[aria-pressed="true"]')
+ const next=dir>0?cur?.nextElementSibling:cur?.previousElementSibling
+ if(next)action('focusQuestion',{key:next.dataset.questionId})
+}
+function syncQuestions(){
+ for(const wall of all('.questionWall')){
+  const current=wall.querySelector('[aria-pressed="true"]')
+  if(!current||wall.boundFocus)continue
+  wall.boundFocus=true
+  const center=el=>el.offsetTop+(el.offsetHeight-wall.clientHeight)/2
+  wall.scrollTop=center(current)
+  if(role==='M'||preview||wall.closest('.coming'))continue
+  let timer,manual=false
+  // Ignore scroll events from positioning the active row after a vote.
+  for(const type of ['wheel','touchstart','pointerdown'])wall.addEventListener(type,()=>{manual=true},{passive:true})
+  wall.addEventListener('scroll',()=>{
+   if(!manual)return
+   clearTimeout(timer)
+   timer=setTimeout(()=>{
+    if(!wall.isConnected||preview||dlg.open)return
+    const distance=el=>Math.abs(center(el)-wall.scrollTop)
+    const closest=Array.from(wall.children).reduce((a,b)=>distance(a)<=distance(b)?a:b)
+    if(closest!==current)action('focusQuestion',{key:closest.dataset.questionId})
+   },180)
+  },{passive:true})
+ }
+}
 function render(changed=false,showTeams=false){
  const prior=(!changed&&!reduced()&&v.live)?$('.voteTrack i')?.style.width:null
  const a=document.activeElement,f=a?.dataset.field,pos=f?[a.selectionStart,a.selectionEnd]:null
@@ -398,7 +420,7 @@ function render(changed=false,showTeams=false){
  const oldFrame=!changed&&$('.monitor .screen,.mirror .screen')
  const nextContent=role==='H'&&preview?preview.html:v.html
  const keep=oldFrame&&oldFrame.stageHTML===nextContent
- app.innerHTML=role==='M'?mobile():`<div id="surface">${role==='H'?host():stage(v.html)}</div>`
+ app.innerHTML=role==='M'?mobile():`<div id="surface">${role==='H'?host():stage(v.html)+bonusUI.screenControls()}</div>`
  const frame=$('.monitor .screen,.mirror .screen')
  if(keep&&frame)frame.replaceWith(oldFrame)
  else if(frame)frame.stageHTML=nextContent
@@ -418,7 +440,7 @@ function render(changed=false,showTeams=false){
  const demoButton=$('.live-S #surface [data-report-next],.monitor [data-report-next]')
  if(demoButton)demoButton.disabled=!preview&&(v.paused||!online)
  workshopPhotos.sync(v.bonus?null:v.id)
- syncStartLabel();fit();clocks()
+ syncStartLabel();fit();clocks();syncQuestions()
  if(changed)reveal()
  if(role==='H'&&!preview&&v.kind==='buzz'&&v.buzzTeam!=null){
   all('.hActions [data-act="advance"],.hActions [data-act="prev"]').forEach(button=>button.disabled=true)
@@ -440,11 +462,11 @@ function boxes(head,content){
 const input=(n,p,limit=65)=>`<input name="${n}" placeholder="${p}" aria-label="${p}" maxlength="${limit}" required>`
 function scoreTable(){
  const {rows,labels,active}=v.scoreboard
- const head=rows.map(row=>'<th scope="col">'+e(row.name)+'</th>').join('')
+ const head=rows.map(row=>'<th scope="col" data-t="'+row.t+'"><b>'+ab(row.t)+'</b>'+e(row.name)+'</th>').join('')
  const body=labels.map((label,i)=>'<tr'+(active===i?' class="currentGame"':'')+'><th scope="row">'+e(label)+'</th>'+
   rows.map(row=>'<td>'+row.points[i]+'</td>').join('')+'</tr>').join('')
  return '<table class="gameScores"><caption>게임별 팀 점수</caption><thead><tr><th scope="col">게임</th>'+head+'</tr></thead><tbody>'+body+
-  '</tbody><tfoot><tr><th scope="row">누적 점수</th>'+rows.map(row=>'<td>'+row.total+'점</td>').join('')+'</tr></tfoot></table>'
+  '</tbody><tfoot><tr><th scope="row">누적 점수</th>'+rows.map(row=>'<td data-best="'+(row.total>0&&row.rank===1)+'">'+row.total+'점'+(row.total?'<small>'+(row.tied?'공동 ':'')+row.rank+'위</small>':'')+'</td>').join('')+'</tr></tfoot></table>'
 }
 function show(which){
  panel=which
@@ -462,7 +484,17 @@ function show(which){
   ${v.id==='P08'&&v.phase===3&&v.open&&!v.solved[t]?b('support:'+t,'매니저 지원 · 5점 적용'):''}
   <form data-submit="moment"><input type="hidden" name="team" value="${t}">${input('value','이 팀의 기억에 남는 순간')}<button class="secondary">한마디 기록</button></form></section>`)}`)
  }
- case 'questions':return boxes('전체 질문 · '+v.questions.length+'개',v.questions.map((q,i)=>section('Q'+(i+1)+'　공감 '+q.count,e(q.text))).join('')||'아직 들어온 질문이 없어요.')
+ case 'questions':{
+  const y=dlg.open?dlg.scrollTop:0
+  const rows=v.questions.map((q,i)=>{
+   const label='Q'+(i+1)+'　공감 '+q.count
+   if(v.id!=='T17'||preview)return section(label,e(q.text))
+   return '<button class="qaPick" data-question-id="'+e(q.id)+'" aria-pressed="'+(q.id===v.focusQuestion)+'"><b>'+label+'</b>'+e(q.text)+'</button>'
+  })
+  boxes('전체 질문 · '+rows.length+'개',rows.join('')||'아직 들어온 질문이 없어요.')
+  dlg.scrollTop=y
+  return
+ }
  case 'responses':return boxes('응답함 · '+v.answers.length+'건',v.id==='P04'?'참여 인원만 표시합니다. 상무님의 답을 선택하면 전체 득표율이 공개됩니다.':v.id==='T09'?'익명 투표입니다. 마감 후 항목별 집계를 확인할 수 있어요.':v.answers.map(r=>section(e(r.value),e(v.teams[r.team]))).join('')||'이 장면의 제출 내역이 없습니다.')
  case 'scores':{
   const table=scoreTable()
@@ -490,7 +522,7 @@ function hits(){
  return v.groups.map((g,i)=>filter!==-1&&filter!==i?'':g.filter(r=>r.join(' ').toLowerCase().includes(query.toLowerCase())).map(([n,d])=>'<details class="project" data-project="'+e(n)+'" '+(expanded.has(n)?'open':'')+'><summary>'+e(n)+'</summary><p>'+e(d)+'</p></details>').join('')).join('')||'검색 결과가 없습니다.'
 }
 const members=()=>details(v.members.map(o=>[o.name,(o.rep?(v.bonus==='bingo'?'팀장':'대표'):'팀원')+(o.ready?' · 착석':'')]))
-const questionList=(interactive=false)=>v.questions.map((q,i)=>section('Q'+(i+1)+'　'+e(q.text),interactive?b('like:'+q.id,icon('heart')+' 공감 '+q.count+(q.liked?' ✓':'')):'공감 '+q.count)).join('')
+const questionList=(interactive=false)=>v.questions.map((q,i)=>'<div class="qaItem'+(v.focusQuestion===q.id?' focused':'')+'">'+section('Q'+(i+1)+'　'+e(q.text),interactive?b('like:'+q.id,icon('heart')+' 공감 '+q.count+(q.liked?' ✓':'')):'공감 '+q.count)+'</div>').join('')
 const qs=()=>`<h2>질문과 공감</h2><p>질문은 익명으로 바로 공개됩니다. 개인 정보와 고객 정보는 제외해 주세요.</p>${field('ask','궁금한 점을 남겨 주세요.',180,true)}${cta('ask','질문 남기기')}<h3>전체 질문 ${v.questions.length}개</h3>${questionList(true)}`
 function panelMobile(){
  const k=v.kind,title=`<h2>${e(v.heading)}</h2>`,text=details(v.detail),send=cta('answer','제출하기')
@@ -573,19 +605,19 @@ function compactHostScores(){
  const board=v.scoreboard
  if(!board||board.active<0||v.recap)return ''
  return '<button class="hostScores" data-act="scores" aria-label="팀별 중간 점수표"><small>게임 / 누적</small>'+
-  board.rows.map(r=>'<span><b>'+ab(r.t)+'</b> '+r.points[board.active]+' / '+r.total+'</span>').join('')+'</button>'
+  board.rows.map(r=>'<span data-t="'+r.t+'"><b>'+ab(r.t)+'</b> '+r.points[board.active]+' / <strong>'+r.total+'</strong></span>').join('')+'</button>'
 }
 function participantScores(){
  const board=v.scoreboard
  if(!board||board.active<0||v.recap)return ''
  return '<div class="teamRibbon" aria-label="팀별 중간 점수">'+board.rows.map(r=>
-  '<div data-t="'+r.t+'" class="'+(r.t===v.team?'mySide':'')+'"><b>'+ab(r.t)+'</b><strong>'+e(r.name)+'</strong>'+
+  '<div style="--share:'+r.share+'" data-rank="'+(r.total?r.rank:0)+'" data-t="'+r.t+'" class="'+(r.t===v.team?'mySide':'')+'"><b>'+ab(r.t)+'</b><strong>'+e(r.name)+'</strong>'+
   '<span>이번 게임 <em>'+r.points[board.active]+'점</em></span><span>누적 <em>'+r.total+'점</em></span></div>').join('')+'</div>'
 }
 function participantStandings(){
  const {active,labels}=v.scoreboard
  return '<div class="personalRanks"><small>'+e(labels[active])+'</small><h2>팀별 중간 점수</h2>'+
-  v.ranking.map(r=>'<div data-t="'+r.t+'" class="'+(r.t===v.team?'mySide':'')+'"><strong>'+(r.tied?'공동 ':'')+r.rank+'위</strong><b>'+ab(r.t)+'</b><h3>'+e(r.name)+'</h3>'+
+  v.ranking.map(r=>'<div style="--share:'+r.share+'" data-rank="'+(r.total?r.rank:0)+'" data-t="'+r.t+'" class="'+(r.t===v.team?'mySide':'')+'"><strong>'+(r.tied?'공동 ':'')+r.rank+'위</strong><b>'+ab(r.t)+'</b><h3>'+e(r.name)+'</h3>'+
    '<span>이번 게임 <em>'+r.points[active]+'점</em></span><span>누적 <em>'+r.total+'점</em></span></div>').join('')+
   (v.id==='P06'&&!v.bonus?'<div class="mobileRestClock" data-break></div><p>'+e(v.detail)+'</p><p>'+e(v.sub)+'</p>':'<p>누적 점수가 같으면 공동 순위입니다.</p>')+'</div>'
 }
@@ -644,6 +676,8 @@ async function dispatch(cmd){
  if(/^(bonus|song|bingo)/.test(a))return bonusUI.dispatch(a,j)
  if(['questions','roster','links','notes','scores','responses'].includes(a))return show(a)
  switch(a){
+ case 'qaPrev':return questionStep(-1)
+ case 'qaNext':return questionStep(1)
  case 'dismiss':dlg.close();return
  case 'phone':case 'list':phoneMode=a==='phone';break
  case 'eventReset':
@@ -674,7 +708,7 @@ async function dispatch(cmd){
   return
  }
  case 'start':return move(v.index.findIndex(s=>s.id==='OP'),0)
- case 'pause':case 'extend':case 'seat':case 'buzz':case 'rebuzz':case 'letter':return action(a)
+ case 'whoHint':case 'pause':case 'extend':case 'seat':case 'buzz':case 'rebuzz':case 'letter':return action(a)
  case 'allThanks':return action('feature',{index:-1})
  case 'toggle':return action(v.open?'close':'open')
  case 'directorChoice':if(!preview&&v.waiting&&role==='H')return action(a,{pick:+j});return
@@ -745,6 +779,11 @@ document.addEventListener('toggle',ev=>{
  if(name){if(ev.target.open)expanded.add(name);else expanded.delete(name)}
 },true)
 document.addEventListener('click',ev=>{
+ const question=ev.target.closest('[data-question-id]')
+ if(question&&role!=='M'&&!preview&&!question.closest('.coming')&&v.id==='T17'){
+  if(dlg.open)dlg.close()
+  return action('focusQuestion',{key:question.dataset.questionId})
+ }
  const director=ev.target.closest('.monitor.choosing [data-option]')
  if(director&&role==='H'&&!preview&&v.waiting)return action('directorChoice',{pick:+director.dataset.option})
  const letter=ev.target.closest('.monitor [data-letter]')
@@ -768,6 +807,11 @@ document.addEventListener('keydown',ev=>{
  }
  if(ev.key==='Enter'&&ev.target.id==='teamCode'&&$('[data-act="code"]')){ev.preventDefault();return dispatch('code')}
  if(ev.target.matches('input,textarea,select')||dlg.open||!v)return
+ if(role!=='M'&&!preview&&!v.bonus&&v.id==='T17'&&['ArrowUp','ArrowDown','PageUp','PageDown'].includes(ev.key)){
+  ev.preventDefault();ev.stopPropagation()
+  if(!ev.repeat)questionStep(ev.key.endsWith('Down')?1:-1)
+  return
+ }
  if(practice&&role==='H'&&['ArrowLeft','ArrowRight'].includes(ev.key)&&!ev.repeat){ev.preventDefault();return advance(ev.key==='ArrowRight'?1:-1)}
  if(role==='H'&&['ArrowLeft','ArrowRight'].includes(ev.key)&&(!v.open||v.kind==='buzz')){
   const dir=ev.key==='ArrowRight'?1:-1
@@ -838,7 +882,7 @@ function setupScreen(){
  slideBar.addEventListener('focusin',showSlides)
  window.addEventListener('pointermove',showSlides,{passive:true})
  app.addEventListener('pointerdown',()=>confirmStep?resetSlides():showSlides())
- app.addEventListener('dblclick',full)
+ app.addEventListener('dblclick',ev=>{if(!ev.target.closest('.questionWall'))full()})
  const forward=['ArrowRight','ArrowDown','PageDown',' ','Enter']
  const back=['ArrowLeft','ArrowUp','PageUp','Backspace']
  window.addEventListener('keydown',ev=>{

@@ -64,3 +64,43 @@ test('Vercel serves the v4.4 browser bundle and WebP assets',async t=>{
  assert.equal(cover.headers.get('content-type'),'image/webp')
  assert.ok((await cover.arrayBuffer()).byteLength>0)
 })
+
+test('Private photo storage needs an editor to change files and an on-air session to view them',async t=>{
+ const album=require('../server/album')
+ const {resetRoom}=require('../server/cloud')
+ const state={control:'host',screen:'stage',players:[{token:'player'}],id:'IN',step:0,epoch:1,rev:1,photoSlots:{}}
+ const room={conf:{who:[{choices:['One','Two','Three'],answer:'C',managed:true,photoApproved:true}]}}
+ process.env.WORKSHOP_PHOTO_ADMIN='mock-key'
+ t.after(()=>{delete process.env.WORKSHOP_PHOTO_ADMIN})
+ let image
+ const db={update:async()=>({state}),readPhoto:async()=>({body:image}),writePhoto:async(i,file)=>{
+  image=file
+  if(file)state.photoSlots[i]=true
+  else delete state.photoSlots[i]
+ }}
+ const origin='https://test.local'
+ const editor='Bearer mock-key'
+ const request=(method,c={},authorization='',body,route='/who-photo/01')=>album({
+  route,db,room,origin,c,req:{method,body,headers:{origin,authorization,'content-type':'application/octet-stream'}},
+  res:{writeHead(status,headers){assert.equal(status,200);assert.equal(headers['Content-Type'],'image/png')},end:buf=>buf},
+  send:v=>v,refuse:status=>{throw Error(String(status))}
+ })
+ const png=require('node:fs').readFileSync('public/assets/report-check.png')
+ await assert.rejects(request('GET',{},'wrong',null,'/album'),/404/)
+ await assert.rejects(request('POST',{ah:'host'},'',png),/404/)
+ await assert.rejects(request('POST',{},editor,Buffer.from('<svg/>')),/415/)
+ assert.deepEqual(await request('POST',{},editor,png),{ok:true})
+ assert.deepEqual(await request('GET',{},editor,null,'/album'),[{id:'01',name:'Three',ready:true}])
+ assert.deepEqual(await request('GET',{},editor),png)
+ await assert.rejects(request('GET',{ah:'host'}),/404/)
+ state.id='P03'
+ await assert.rejects(request('GET'),/404/)
+ for(const c of [{as:'stage'},{ah:'host'},{am:'player'}])assert.deepEqual(await request('GET',c),png)
+ state.step=2
+ await assert.rejects(request('GET',{as:'stage'}),/404/)
+ resetRoom(state)
+ assert.deepEqual(state.photoSlots,{0:true})
+ assert(!JSON.stringify(state).includes(image.data))
+ await request('DELETE',{},editor)
+ await assert.rejects(request('GET',{},editor),/404/)
+})

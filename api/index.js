@@ -4,8 +4,9 @@ const path=require('node:path')
 const {setTimeout:sleep}=require('node:timers/promises')
 const {room,database,presenter,resetRoom}=require('../server/cloud')
 const {join}=require('../server/room')
+const album=require('../server/album')
 let db
-const files={'/photos.js':'text/javascript','/play.css':'text/css','/music.js':'text/javascript','/bonus.js':'text/javascript','/bonus.css':'text/css','/workshop.js':'text/javascript','/air.css':'text/css','/games.css':'text/css','/hall.css':'text/css','/live.css':'text/css'}
+const files={'/album.html':'text/html','/album.js':'text/javascript','/album.css':'text/css','/photos.js':'text/javascript','/play.css':'text/css','/music.js':'text/javascript','/bonus.js':'text/javascript','/bonus.css':'text/css','/workshop.js':'text/javascript','/air.css':'text/css','/games.css':'text/css','/hall.css':'text/css','/live.css':'text/css'}
 const refuse=(status,message)=>{throw Object.assign(Error(message),{status})}
 function actor(c,role,s){
  if(role==='H'&&c.ah===s.control)return 'H'
@@ -24,7 +25,7 @@ module.exports=async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Referrer-Policy','no-referrer')
- res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' https://audio-ssl.itunes.apple.com; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
  try{
   if(!process.env.WORKSHOP_CONFIG)return send({error:'배포 설정이 필요합니다.'},503)
   const cfg=JSON.parse(process.env.WORKSHOP_CONFIG)
@@ -44,6 +45,9 @@ module.exports=async function handler(req,res){
    if(asset)res.setHeader('Cache-Control','private, max-age=3600')
    res.writeHead(200,{'Content-Type':asset?(route.endsWith('.webp')?'image/webp':'image/png'):(html?'text/html':files[route])+'; charset=utf-8'})
    return res.end(html?fs.readFileSync(file,'utf8').replace('<html ', '<html data-cloud '):fs.readFileSync(file))
+  }
+  if(route==='/album'||/^\/who-photo\/\d{2}$/.test(route)){
+   return await album({req,res,route,db,room,c,origin,send,refuse})
   }
   if(!['/session','/action','/events','/preview'].includes(route))return send({},404)
   if(get&&route==='/events'){

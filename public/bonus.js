@@ -1,14 +1,14 @@
 'use strict'
 const bonusUI=(()=>{
  const music=workshopMusic
- let priorPhone=true
+ let priorPhone=true,screenAudio=false
  function menu(){
   panel='bonus'
   boxes('보너스 게임',`<div class="bonusMenu">
    <p>${e(v.id+' · '+v.title)}에서 잠시 멈췄다가 게임이 끝나면 이어서 진행해요.</p>
    ${v.dealt||v.mixMs?'':'<p class="earlyGame">닉네임으로 입장한 분만 배정해요. 늦게 참여하면 인원이 적은 팀에 합류합니다.</p>'}
    <section><div class="menuArt bingoIcon" aria-hidden="true">25</div><div><h3>숫자 빙고</h3><p>팀장이 배치하고 A → B → C 순으로 번호 선택<br>먼저 3줄을 완성하면 2점</p>${cta('bonusStart:bingo','빙고 시작')}</div></section>
-   <section><div class="menuArt songIcon" aria-hidden="true">♪</div><div><h3>노래 맞히기</h3><p>곡당 1점 · 팀 대표 버저<br>예시 6곡 또는 내 기기 음원</p>${cta('bonusStart:song','노래 맞히기 시작')}</div></section>
+   <section><div class="menuArt songIcon" aria-hidden="true">♪</div><div><h3>노래 맞히기</h3><p>곡당 1점 · 팀 대표 버저<br>2010~2026 멜론 TOP100 · 17곡</p>${cta('bonusStart:song','노래 맞히기 시작')}</div></section>
   </div>`)
  }
  function receive(prev,next){
@@ -16,6 +16,12 @@ const bonusUI=(()=>{
   if(drag&&drag.draft!==draft)cancelDrag()
   if(prev?.bonus==='song'&&(!next.bonus||next.buzzTeam!=null||prev.number!==next.number||
      next.recap||next.revealed&&!prev.revealed||prev.open&&!next.open))music.stop()
+  if(role==='S'&&screenAudio){
+   if(next.clip&&next.clip.serial!==prev?.clip?.serial&&prev?.bonus==='song'&&prev.number===next.number){
+    if(music.index!==next.clip.index)music.choose(next.clip.index)
+    music.play(next.clip.seconds).catch(()=>toast('미리듣기를 재생할 수 없습니다. 인터넷 연결을 확인해 주세요.'))
+   }else if(!next.clip&&prev?.clip)music.stop()
+  }
   if(role!=='H')return
   if(practice&&prev?.bonus==='bingo'&&next.bonus==='bingo'&&next.turn==null){
    const t=prev.rep.indexOf(guest)
@@ -143,6 +149,13 @@ const bonusUI=(()=>{
   drag.chip.style.transform='translate3d('+(ev.clientX-23)+'px,'+(ev.clientY-lift)+'px,0)'
  })
  document.addEventListener('pointerup',ev=>{
+  // A mobile tap immediately after a captain handoff may not produce a click.
+  const number=ev.target.closest('.turnPad button[data-act^="bingoChoose:"]')
+  if(ev.pointerType==='touch'&&ev.isPrimary&&number&&document.elementFromPoint(ev.clientX,ev.clientY)===number){
+   suppressClick=true
+   dispatchBonus(...number.dataset.act.split(':'))
+   return
+  }
   if(drag?.id!==ev.pointerId)return
   const {num,chip,source}=drag,target=chip&&dropCell(ev)
   cancelDrag()
@@ -163,7 +176,7 @@ const bonusUI=(()=>{
  })
  // Ignore the compatibility click for a handled touch or drag. Keep keyboard clicks.
  document.addEventListener('click',ev=>{
-  if(suppressClick&&ev.detail&&ev.target.closest('.teamEditor'))ev.stopPropagation()
+  if(suppressClick&&ev.detail&&ev.target.closest('.teamEditor,.turnPad'))ev.stopPropagation()
  },true)
  for(const event of ['pointercancel','lostpointercapture']){
   document.addEventListener(event,ev=>{if(drag?.id===ev.pointerId)cancelDrag()})
@@ -238,7 +251,7 @@ const bonusUI=(()=>{
  const leader=t=>v.roster.find(p=>p.id===v.rep[t])
  const leaderName=t=>e(leader(t)?.member||'참석 대기')
  function hostGrid(){
-  if(v.winners.length)return `<h3>빙고 완성</h3><div class="winNotice">${obj(2,220)}<h2>${winner()}</h2><p>승리한 팀에 2점을 더했어요.</p></div>${cta('bonusQuit','중간 점수 보기')}`
+  if(v.winners.length)return `<h3>빙고 ${v.bingoRound}판 완료</h3><div class="winNotice">${obj(2,185)}<h2>${winner()}</h2><p>승리한 팀에 2점을 더했어요.</p></div>${cta('bingoAgain','한 판 더')}${b('bonusQuit','중간 점수 보기')}<p>팀과 점수는 유지하고 새 판을 시작합니다.</p>`
   if(!v.ready.every(Boolean)){
    return `<div class="hostPrep"><h3>팀별 준비 상황</h3><p>${v.rep.some(id=>id==null)?'각 팀에 한 명 이상 필요해요. 닉네임으로 입장해 주세요.':'모두 확정하면 A팀부터 팀장님이 한 번호씩 고릅니다.'}</p>
     ${teamsMap(t=>`<section class="t${t}"><b>${e(v.teams[t])}</b><span>${v.ready[t]?'준비 완료':v.grids[t].filled+' / 25칸'}</span><div><i style="width:${v.grids[t].filled*4}%"></i></div>
@@ -256,16 +269,17 @@ const bonusUI=(()=>{
  }
  function player(){
   const song=music.current(),locked=v.open||v.revealed
+  const info=music.demo?song.year+'년 · '+song.artist+' · 멜론 '+(song.year===2026?'12/21 20시':'연간')+' '+song.rank+'위':'내 기기에서만 재생됩니다.'
   return `<div class="playerBox">
-   <h3>${music.demo?'예시 멜로디':'내 음원'} · ${music.list.length}곡</h3>
+   <div class="playerHead"><h3>${music.demo?'멜론 TOP100':'내 음원'} · ${music.list.length}곡</h3>${b('songTest','소리 확인')}</div>
    <label class="pickAudio ${locked?'muted':''}">내 음원 선택<input type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.ogg" id="songFiles" ${locked?'disabled':''}></label>
-   ${music.demo||locked?'':b('songDemo','예시로 전환')}
-   <small>파일은 이 탭에서만 재생해요. 여러 곡을 한 번에 선택할 수 있어요.</small>
-   <label>재생할 곡<select id="songSelect" ${locked?'disabled':''}>${options(music.list.map((s,i)=>(i+1)+'. '+s.title),music.index)}</select></label>
+   ${music.demo||locked?'':b('songDemo','TOP100으로 전환')}
+   <small>${e(info)}${music.demo?'<br><a href="'+e(song.link)+'" target="_blank" rel="noopener noreferrer">Apple Music 미리듣기 ↗</a>':''}</small>
+   <label>재생할 곡<select id="songSelect" ${locked?'disabled':''}>${options(music.list.map((s,i)=>(s.year||i+1)+' · '+s.title),music.index)}</select></label>
    <label>공개할 정답<input id="songTitle" maxlength="80" value="${e(v.revealed?v.answer:song.title)}" ${v.revealed?'disabled':''}></label>
    ${music.demo?'':'<label class="clipOffset">시작 위치(초) <input id="songOffset" type="number" min="0" max="36000" value="'+music.offset+'"></label>'}
-   <div class="clipKeys">${[1,3,5,0].map(n=>btn('songPlay:'+n,n?n+'초':'전체','secondary')).join('')}</div>
-   <div class="playState"><span data-player-status>${music.playing?'재생 중':'진행자 기기에서 재생'}</span>${b('songStop','정지')}</div>
+   <div class="clipKeys">${(music.demo?[1,3,5]:[1,3,5,0]).map(n=>btn('songPlay:'+n,n?n+'초':'전체','secondary')).join('')}</div>
+   <div class="playState"><span role="status" data-player-status>${e(music.message)}</span>${b('songStop','정지')}</div>
    <small>${v.revealed?'다음 문제를 누르면 다음 곡이 준비됩니다.':'재생하면 버저가 열려요. 다시 들려주면 오답 팀도 재도전할 수 있어요.'}</small>
   </div>`
  }
@@ -285,7 +299,7 @@ const bonusUI=(()=>{
    <div class="hHead"><strong>${e(v.name)}</strong><b>팀별 중간 점수</b>${b('scores','점수표')}</div>
    <div class="hCenter"><aside><h3>이번 게임</h3>${v.ranking.map(r=>'<div class="bonusScore"><span>'+e(r.name)+'</span><b>'+r.points[v.scoreboard.active]+'점</b></div>').join('')}</aside>
    <div class="hMain"><div class="hint"><strong>공용 화면</strong><span>누적 순위</span></div><div class="monitor">${stage(v.html,.49)}</div>
-   <div class="hActions">${b('bonusResume','게임 계속하기')}${cta('bonusEnd',v.scheduledNext?'종료하고 다음으로':'종료하고 복귀')}</div></div>
+   <div class="hActions">${v.bonus==='bingo'&&v.winners.length?b('bingoAgain','한 판 더'):b('bonusResume','게임 계속하기')}${cta('bonusEnd',v.scheduledNext?'종료하고 다음으로':'종료하고 복귀')}</div></div>
    <div class="right"><h3>진행 안내</h3><p>이번 게임과 누적 점수를 함께 확인해 주세요. 동점인 팀은 공동 순위로 표시됩니다.</p><div class="cue"><b>종료 후</b>${returnTo()}</div></div></div>
    <div class="hFoot">${b('links','화면 연결')}<span>접속 ${v.online}명</span></div></div>`
   const bingo=v.bonus==='bingo'
@@ -337,6 +351,7 @@ const bonusUI=(()=>{
  async function dispatchBonus(a,j){
   const send=(type,data)=>action(type,{serial:v.serial,...data})
   if(a==='bonusMenu')return menu()
+  if(a==='bingoAgain')return action('bingoAgain')
   if(a==='bonusScheduled')return action('bonusStart',{game:v.game,scheduled:true})
   if(a==='bonusStart')return action(a,{game:j})
   if(a==='bonusQuit')return action('bonusRecap',{show:true})
@@ -361,7 +376,17 @@ const bonusUI=(()=>{
   if(a==='bingoCall'&&v.canCall&&callNumber)return send(a,{number:callNumber,version:v.boardVersion})
   if(a==='songBuzz'||a==='songNext')return send(a)
   if(a==='songDemo'){music.reset();return render()}
-  if(a==='songStop')return music.stop()
+  if(a==='songScreen'&&role==='S'){
+   if(screenAudio){screenAudio=false;music.stop()}
+   else screenAudio=await music.check()
+   return render()
+  }
+  if(a==='songTest')return music.check()
+  if(a==='songStop'){
+   music.stop()
+   if(music.demo&&v.open&&v.buzzTeam==null)return send('songStop')
+   return
+  }
   if(a==='songNo')return send('songJudge',{ok:false})
   if(a==='songClose'){music.stop();return send(a)}
   if(a==='songOpen')return send('songPlay')
@@ -370,9 +395,10 @@ const bonusUI=(()=>{
    const stamp=v.epoch,seq=v.serial
    try{
     if(!await music.play(+j))return
-    if(v.epoch!==stamp||v.serial!==seq||(!v.revealed&&!await send('songPlay')))music.stop()
+    const clip=music.demo?{index:music.index,seconds:+j}:undefined
+    if(v.epoch!==stamp||v.serial!==seq||(!v.revealed&&!await send('songPlay',{clip})))music.stop()
    }catch(err){
-    if(err.name!=='AbortError'){music.stop();toast('음원과 시작 위치를 확인하거나 다른 파일을 골라 주세요.')}
+    toast(music.demo?'미리듣기 연결을 확인하거나 내 음원을 선택해 주세요.':'음원과 시작 위치를 확인하거나 다른 파일을 골라 주세요.')
    }
    return
   }
@@ -391,5 +417,8 @@ const bonusUI=(()=>{
   if(ev.target.id==='songTitle')music.current().title=ev.target.value
   if(ev.target.id==='songOffset')music.offset=Number(ev.target.value)
  })
- return {receive,phone,hostView,refreshLeaders,dispatch:dispatchBonus,get arranging(){return !!drag}}
+ function screenControls(){
+  return v.bonus==='song'&&!v.recap?b('songScreen',screenAudio?'스크린 소리 끄기':'스크린 소리 켜기','screenAudio'):''
+ }
+ return {receive,screenControls,phone,hostView,refreshLeaders,dispatch:dispatchBonus,get arranging(){return !!drag}}
 })()

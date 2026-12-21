@@ -229,3 +229,65 @@
  .gameView[data-scene="P07"] .mBody>.buzzer{margin-top:18px}
  .gameView[data-scene="P03"] .mBody>.mrow{padding:7px 0}
 }
+
+/* Team colours stay in A/B/C order on the live strip. Recaps sort by total. */
+:where(.scoreTeam,.hostScores span,.teamRibbon>div,.rankRow,.personalRanks>div,.gameScores th[data-t]){
+ --accent:#92adff;--ink:#2146a8;--wash:#e5ecff
+}
+:is([data-team="1"],[data-t="1"]){--accent:#65e2c9;--ink:#046d5d;--wash:#d5f8ee}
+:is([data-team="2"],[data-t="2"]){--accent:#ffcb77;--ink:#864900;--wash:#ffefcf}
+.scoreStrip{background:#102653;gap:10px;padding:8px 22px;grid-template-columns:192px repeat(3,minmax(0,1fr))}
+.scoreLabel{font-size:24px;padding:0 6px;letter-spacing:-.04em}
+.scoreLabel small{font-size:19px;color:#b3c9ff}
+.scoreStrip .scoreTeam{
+ position:relative;height:74px;gap:13px;border:1px solid #ffffff26;border-radius:16px;padding:0 17px 4px;
+ background:linear-gradient(108deg,#ffffff1b,#ffffff08);overflow:hidden
+}
+.scoreStrip .scoreTeam b{background:var(--accent);width:40px;height:40px;font-weight:820;border-radius:13px}
+.scoreTeam strong{font-size:24px}
+.scoreTeam span{font-size:16px;gap:0}
+.scoreTeam span:first-of-type em{font-size:27px;color:var(--accent)}
+.scoreTeam span:last-child em{font-size:32px}
+.scoreTeam::after,.rankRow>div::after,.teamRibbon>div::after,.personalRanks>div[data-t]::after{
+ content:"";position:absolute;height:4px;inset:auto 15px 0;border-radius:6px;
+ background:linear-gradient(to right,var(--accent) calc(var(--share) * 1%),#ffffff20 calc(var(--share) * 1%))
+}
+.scoreTeam[data-rank="1"]{border-color:var(--accent);background:linear-gradient(112deg,#ffffff29,#ffffff0f)}
+.hostScores{color:#d1defb;background:#142e5e;gap:14px;border-radius:14px;font-size:18px}
+.hostScores:hover{background:#224479}
+.hostScores small{color:#d1defb}
+.hostScores b,.gameScores th[data-t] b{
+ display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;
+ background:var(--accent);color:#122853;line-height:1;font-size:16px
+}
+.hostScores strong{color:white;font-size:21px}
+.teamRibbon{background:#eef4ff;border-color:#dfe7f8}
+.teamRibbon>div,.personalRanks>div[data-t]{position:relative;overflow:hidden}
+.teamRibbon b,.personalRanks [data-t]>b,.rankRow b{border-radius:30%;font-weight:800;background:var(--wash);color:var(--ink)}
+.teamRibbon .mySide,.personalRanks>div.mySide{background:linear-gradient(115deg,var(--wash),white 85%);box-shadow:inset 0 0 0 2px var(--ink)}
+.teamRibbon>div::after,.personalRanks>div[data-t]::after{
+ inset:auto 10px 2px;height:3px;background:linear-gradient(to right,var(--ink) calc(var(--share) * 1%),var(--wash) calc(var(--share) * 1%))
+}
+.personalRanks>div[data-rank="1"]>strong{color:#865400;background:#ffedbe;border-radius:10px;padding:4px 9px;text-align:center}
+.gameScores{border-radius:16px;overflow:hidden}
+.gameScores th[data-t] b{display:grid;margin:0 auto 5px}
+.gameScores tfoot>tr>td{font-size:1.22em}
+.gameScores tfoot td[data-best="true"]{color:#ffda81}
+.gameScores tfoot small{display:block;font-size:.68em;margin-top:2px;font-weight:580}
+.rankHead,.rankRow{grid-template-columns:234px 1fr 244px 244px}
+.rankRow{position:relative;overflow:hidden;height:155px;border:1px solid #d4e1f8;box-shadow:0 10px 26px #2845790c}
+.rankRow>div{position:relative;padding-bottom:19px}
+.rankRow>div::after{inset:auto 0 0 92px;height:9px;background:linear-gradient(to right,var(--ink) calc(var(--share) * 1%),var(--wash) calc(var(--share) * 1%))}
+.rankRow[data-rank="1"]{background:linear-gradient(115deg,#122858,#244887);border-color:#132f68;box-shadow:0 12px 32px #142d681f}
+.rankRow[data-rank="1"]>div::after{background:var(--accent)}
+.rankRow[data-rank="1"] b{background:var(--accent);color:#112853}
+.rankRow>strong{font-size:37px;letter-spacing:-.04em;display:flex;align-items:center;gap:13px}
+.rankRow[data-rank="1"]>strong::before{
+ content:"";display:block;width:48px;height:42px;background:#ffdb80;
+ clip-path:polygon(0 15%,29% 45%,50% 0,71% 45%,100% 15%,87% 78%,13% 78%,14% 86%,86% 86%,85% 100%,15% 100%)
+}
+.rankRow>em{font-size:74px}
+.rankRow>span{font-size:56px;color:var(--ink)}
+.rankRow small{font-size:30px}
+.pointsTable>div.winner{background:linear-gradient(112deg,#122858,#254886);color:white}
+.pointsTable .winner strong{color:#ffdf8f}

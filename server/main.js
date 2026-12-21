@@ -96,7 +96,7 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' https://audio-ssl.itunes.apple.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
   const send=(v,n=200)=>{res.writeHead(n,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
   try{
    const url=new URL(req.url,'http://localhost')
@@ -105,7 +105,7 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
    if(training&&!isLocal)return send({error:'발표 연습은 서버 노트북에서만 열 수 있습니다.'},403)
    if(training&&!practice)practice=createPractice('http://127.0.0.1:'+srv.address().port,practiceResume)
    if(req.method==='GET'){
-    if(/^\/who-photo\/0[456]$/.test(route)){
+    if(/^\/who-photo\/\d{2}$/.test(route)){
      const index=Number(route.slice(-2))-1,file=photos.get(index)
      const onAir=!state.bonus&&!state.paused&&state.id==='P03'&&Math.floor(state.step/2)===index
      if(!file||!(auth(req,'H')==='H'||onAir&&(auth(req,'S')==='S'||Number.isInteger(auth(req,'M')))))
@@ -118,7 +118,7 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
      const q=url.searchParams
      return send(practice.snapshot(q.get('role'),Number(q.get('seat')),Number(q.get('rev')??-1)))
     }
-    if(route==='/practice/m')res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'")
+    if(route==='/practice/m')res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' https://audio-ssl.itunes.apple.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'")
 
     if(route==='/'){res.writeHead(302,{Location:isLocal?'/host':'/m'});return res.end()}
     if(route==='/events'){
@@ -164,7 +164,7 @@ function launch({port=8787,bind='127.0.0.1',dbPath,config,base,practiceBingo,pra
     check(Number.isInteger(a.step)&&room.map[a.id].steps[a.step])
     return send({html:render.preview(state,a.id,a.step,presence().online.size),...render.notes({...state,id:a.id,step:a.step,until:0,left:0})})
    }
-   if(route!=='/action'||actor==='S'&&a.type!=='slide')return send({error:'조작할 수 없습니다.'},403)
+   if(route!=='/action'||actor==='S'&&!['slide','focusQuestion'].includes(a.type))return send({error:'조작할 수 없습니다.'},403)
    tick()
    const d=structuredClone(state)
    room.act(d,actor,a)

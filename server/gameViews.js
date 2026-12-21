@@ -79,7 +79,7 @@ module.exports=function gameViews(room,e){
  }
  function standings(board,clock='',rest=''){
   const {active,labels,ranking}=board
-  const rows=ranking.map(r=>'<div class="rankRow" data-rank="'+r.rank+'" data-t="'+r.t+'">'+
+  const rows=ranking.map(r=>'<div class="rankRow" style="--share:'+r.share+'" data-rank="'+r.rank+'" data-t="'+r.t+'">'+
    '<strong>'+(r.tied?'공동 ':'')+r.rank+'위</strong><div><b>'+letter(r.t)+'</b><span>'+e(r.name)+'</span></div>'+
    '<span>'+r.points[active]+'<small>점</small></span><em>'+r.total+'<small>점</small></em></div>').join('')
   const body='<div class="rankHead"><span>누적 순위</span><span>팀 이름</span><span>이번 게임</span><span>누적 점수</span></div>'+rows

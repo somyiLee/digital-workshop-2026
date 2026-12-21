@@ -275,15 +275,22 @@
 .page.chapter.air2 h1{font-size:119px;letter-spacing:-.067em;line-height:1.07}
 .page.chapter.air2 .chapterArt .obj{right:-216px}
 .agenda li:nth-child(3){font-size:55px}
-.questionPage .body{padding:32px 0}
-.questionWall{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:20px;flex:1;min-height:0}
-.questionWall[data-batch="1"]{grid-template-columns:1fr}
-.questionWall article{min-width:0;padding:20px 29px;border-radius:26px;background:#ffffffdc;box-shadow:0 5px 18px #2e54980a;display:flex;flex-direction:column;gap:8px;justify-content:center}
-.questionWall article[hidden]{display:none}
-.questionWall article>div{display:flex;justify-content:space-between;color:#435eb3;font-size:23px;letter-spacing:-.02em;font-weight:700}
-.questionWall article p{font-weight:650;word-break:break-all;overflow-wrap:anywhere;letter-spacing:-.035em;line-height:1.23;margin:0}
-.questionWall[data-batch="1"] article{padding:52px}
-.questionWall[data-batch="1"] article p{font-size:47px!important}
-.questionWall[data-batch="1"] article>div{font-size:31px;margin-bottom:16px}
+/* A shared reading position on a single vertical list. */
+.questionPage .body{padding:18px 0}
+.questionWall{flex:1;min-height:0;position:relative;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#9cadcf transparent;padding:0 18px}
+.questionWall::before,.questionWall::after{content:"";display:block;height:50%}
+.questionWall button{display:grid;grid-template-columns:115px 1fr 125px;align-items:center;text-align:left;width:100%;min-height:139px;padding:28px 32px;gap:24px;margin:15px 0;background:#ffffffaf;color:#526786;border-radius:26px;scroll-snap-align:center;transition:background .18s}
+.questionWall button:hover{background:white}
+.questionWall button[aria-pressed=true]{min-height:207px;background:#193569;color:white;box-shadow:0 12px 26px #15347126}
+.questionWall b{font-size:36px;letter-spacing:-.03em;text-align:center;color:#415eb8}
+.questionWall button[aria-pressed=true] b{color:#99eadb}
+.questionWall span{font-size:32px;line-height:1.35;font-weight:600;overflow-wrap:anywhere;word-break:keep-all;white-space:normal}
+.questionWall [aria-pressed=true] span{font-size:41px;font-weight:680}
+.questionWall small{font-size:23px;text-align:center;white-space:nowrap}
+.questionWall strong{display:block;font-size:38px;font-variant-numeric:tabular-nums}
 .questionPage .sf{font-size:26px}
-.questionWall:is([data-batch="5"],[data-batch="6"]) article{padding:12px 22px;gap:5px}
+.qaPick{display:block;text-align:left;border:1px solid #dce4f5;padding:16px;border-radius:15px;background:white;overflow-wrap:anywhere;white-space:normal}
+.qaPick b{display:block;color:#3e54b4;margin-bottom:5px}
+.qaPick[aria-pressed=true],.qaItem.focused{background:#e7efff;box-shadow:inset 4px 0 #405dc6}
+.qaItem{padding:12px 15px;border-radius:12px}
+.qaItem.focused::before{content:"지금 답변 중";color:#334eaa;font-size:14px;font-weight:700}

@@ -41,7 +41,6 @@ const deal=()=>shuffled(7)
 // A single slide uses the room clock for the shuffle, then opens seating.
 const mixMs=5000
 const mixing=s=>s.id==='P01'&&s.step===1&&(s.until>0||s.left>0)
-const rubrics={P03:[9,7],P04:[5,7],P05:[DATA.quiz.length,6],P07:[DATA.sketches.length,7],P08:[1,14]}
 const gameNames={P03:'인물 퀴즈',P04:'상무님의 선택',P05:'프로젝트 맞히기',P07:'캐릭터 맞히기',P08:'단서 추리',...bonusNames}
 function initial(conf,practice=false){
  const rep=[null,null,null]
@@ -52,14 +51,15 @@ function initial(conf,practice=false){
   polls:{},questions:[],scores:{},support:[0,0,0],solved:[false,false,false],lockedUntil:[0,0,0],logs:[],seen:{},addresses:0,handout:false,selected:[],finish:false}
 }
 function createRoom(conf){
- check(Array.isArray(conf.roster)&&conf.staff.length===3&&conf.who.length===9&&Array.isArray(conf.letters)&&conf.letters.length>0&&conf.letters.every(note=>typeof note==='string'&&note.trim()),'행사 자료 개수가 맞지 않습니다.')
+ check(Array.isArray(conf.roster)&&conf.staff.length===3&&Array.isArray(conf.who)&&conf.who.length>0&&conf.who.length<=99&&Array.isArray(conf.letters)&&conf.letters.length>0&&conf.letters.every(note=>typeof note==='string'&&note.trim()),'행사 자료 개수가 맞지 않습니다.')
+ const rubrics={P03:[conf.who.length,7],P04:[5,7],P05:[DATA.quiz.length,6],P07:[DATA.sketches.length,7],P08:[1,14]}
  check(new Set(conf.roster.filter(Boolean)).size===conf.roster.filter(Boolean).length,'팀 명단에 같은 이름이 두 번 있습니다.')
  for(const [i,item] of conf.who.entries()){
   if(item.photo){
    const sample=item.photo==='sample'
-   check(i>=3&&i<=5&&item.choices.length===3,'사진은 인물 퀴즈 4~6번에 보기 세 개와 함께 등록해 주세요.')
+   check((!sample||i>=3&&i<=5)&&item.choices.length===3,'사진 문항에는 보기 세 개를 넣어 주세요.')
    check(sample?item.example===true:item.example===false&&item.photoApproved===true&&
-    typeof item.photo==='string'&&/^0[456]\.(jpe?g|png|webp)$/.test(item.photo)&&Number(item.photo[1])===i+1,
+    typeof item.photo==='string'&&/^\d{2}\.(jpe?g|png|webp)$/.test(item.photo)&&Number(item.photo.slice(0,2))===i+1,
     '사진 공개 동의와 파일명, 연습용 표시를 확인해 주세요.')
   }
   check(!item.choices.length||(item.choices.length===3&&new Set(item.choices).size===3&&/^[ABC]$/.test(item.answer)),'인물 퀴즈 보기와 정답을 확인하세요.')
@@ -67,7 +67,12 @@ function createRoom(conf){
  const deck=makeDeck(conf),{scenes}=deck
  const map=Object.fromEntries(scenes.map(o=>[o.id,o]))
  const index=scenes.map(o=>({id:o.id,name:o.name,time:o.time,section:schedule.sections[o.id],chapter:!!o.chapter,steps:o.steps.map(z=>z.title)}))
- const scene=s=>map[s.id], at=s=>scene(s).steps[s.step]
+ const scene=s=>map[s.id]
+ function at(s){
+  const x=scene(s).steps[s.step]
+  if(!x?.withoutPhoto||s.photoSlots?.[Math.floor(s.step/2)])return x
+  return x.withoutPhoto
+ }
  const question=({id,step})=>['P03','P04','P07'].includes(id)?Math.floor(step/2):id==='P05'?Math.floor(step/4):0
  const qkey=s=>s.id+'-'+question(s)
  const round=s=>s.polls[qkey(s)]
@@ -102,7 +107,13 @@ function createRoom(conf){
  function scoreboard(s){
   const ids=Object.keys(gameNames)
   const rows=board(s).sort((a,b)=>a.t-b.t)
-  for(const row of rows)while(row.points.length<ids.length)row.points.push(0)
+  const lead=Math.max(...rows.map(r=>r.total))
+  for(const row of rows){
+   while(row.points.length<ids.length)row.points.push(0)
+   row.rank=1+rows.filter(r=>r.total>row.total).length
+   row.tied=rows.some(r=>r.t!==row.t&&r.total===row.total)
+   row.share=lead?Math.round(row.total/lead*100):0
+  }
   return {active:ids.indexOf(scoreGame(s)),labels:ids.map(id=>gameNames[id]),rows}
  }
  function log(s,msg){s.logs.unshift({time:Date.now(),msg});s.logs=s.logs.slice(0,80)}
@@ -140,7 +151,7 @@ function createRoom(conf){
   const fromCover=s.id==='P01'&&s.step===0
   close(s)
   s.id=id;s.step=step;s.epoch++;s.handout=false;delete s.featuredLetter
-  if(id==='T17')s.qaStarted=now
+  if(id==='T17')s.focusQuestion=s.questions.slice().sort((a,b)=>b.likes.length-a.likes.length)[0]?.id
   if(id==='P04'){
    s.liveRatios=true
    if(at(s).kind==='decision')s.polls[qkey(s)]??={answers:{},locked:[],open:false,published:false,buzz:null}
@@ -323,6 +334,12 @@ function createRoom(conf){
   const p=round(s),x=at(s)
   switch(a.type){
   case 'move':return transition(s,a.id,a.step,now,a.confirm===true,a.minutes)
+  case 'whoHint':{
+   const hints=conf.who[question(s)]?.hints
+   check(x.kind==='who'&&x.visual&&p?.open&&!s.paused&&(p.hintCount||0)<hints?.length,'공개할 힌트가 없습니다.')
+   p.hintCount=(p.hintCount||0)+1
+   return
+  }
   case 'breakTime':
    check(schedule.isBreak(s.id,s.step)&&!s.paused,'휴식 화면에서 시간을 변경할 수 있습니다.')
    validateBreak(a.minutes)
@@ -409,7 +426,9 @@ function createRoom(conf){
   check(!s.paused&&!s.finish,'현재 입력을 받지 않습니다.')
   if(a.type==='ask'){
    check(qaOpen(s)&&s.questions.filter(r=>r.pid===id).length<12)
-   s.questions.push({id:token(),pid:id,text:text(a.value,180),likes:[]});return
+   s.questions.push({id:token(),pid:id,text:text(a.value,180),likes:[]})
+   if(s.id==='T17')s.focusQuestion??=s.questions[0].id
+   return
   }
   if(a.type==='like'){
    const q=s.questions.find(r=>r.id===a.key)
@@ -485,6 +504,12 @@ function createRoom(conf){
  }
  function act(s,actor,a,now=Date.now()){
   check(a.epoch===s.epoch,'장면이 바뀌었습니다. 현재 화면에서 확인해 주세요.')
+  if(a.type==='focusQuestion'){
+   check((actor==='H'||actor==='S')&&s.id==='T17'&&!s.bonus&&!s.paused)
+   check(s.questions.some(q=>q.id===a.key),'질문을 다시 선택해 주세요.')
+   s.focusQuestion=a.key
+   return
+  }
   if(a.type==='reset'){
    check(actor==='H'&&a.confirm===true,'진행자 화면에서 전체 초기화를 확인해 주세요.')
    // Keep only the two open console sessions and monotonic counters. Invalidate every nickname.
@@ -495,8 +520,19 @@ function createRoom(conf){
    return
   }
   if(s.bonus){
+   if(a.type==='bingoAgain'){
+    const previous=s.bonus
+    check(actor==='H'&&previous.kind==='bingo'&&previous.winners.length>0,'첫 판을 끝낸 뒤 다시 시작해 주세요.')
+    delete s.bonus
+    bonus.start(s,'bingo',now,previous.scheduled)
+    // The underlying slide stays suspended for the entire series.
+    s.bonus.started=previous.started
+    s.bonus.round=(previous.round||1)+1
+    return
+   }
    if(actor==='H'&&a.type==='bonusRecap'){
     check(typeof a.show==='boolean'&&!!s.bonus.recap!==a.show)
+    delete s.bonus.clip
     s.bonus.recap=a.show;s.epoch++
     return
    }

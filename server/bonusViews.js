@@ -51,13 +51,13 @@ module.exports=function bonusViews(room,e){
    kind:b.kind,recap:!!b.recap,name:names[b.kind],teams:s.teamNames,now:Date.now(),until:0,paused:false}
   if(b.kind==='bingo'){
    const grids=progress(b),turn=bingoTurn(b)
-   return {...common,grids,turn,ready:b.ready,called:b.called,winners:b.winners,html:bingo(s,grids,turn)}
+   return {...common,grids,turn,bingoRound:b.round||1,ready:b.ready,called:b.called,winners:b.winners,html:bingo(s,grids,turn)}
   }
   return {...common,number:b.number,open:b.open,revealed:b.revealed,answer:b.revealed?b.answer:undefined,
    buzzTeam:b.buzz?.team,locked:b.locked,winner:b.winner,html:song(s)}
  }
  function forActor(s,actor,view,online,screens,connection){
-  if(actor==='S')return {...view,nav:{back:null,forward:null}}
+  if(actor==='S')return {...view,clip:s.bonus.clip,nav:{back:null,forward:null}}
   const b=s.bonus
   const leaders=b.kind==='bingo'?bingoLeaders(s):s.rep
   if(actor==='H')return {...view,...connection,screens,online:online.size,rep:leaders,board:room.board(s),dealt:true,

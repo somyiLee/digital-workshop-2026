@@ -2,7 +2,9 @@
 const {setTimeout:sleep}=require('node:timers/promises')
 const {createRoom,initial}=require('./room')
 const views=require('./views')
-const config=require('../event.sample.json')
+// Live questions stay in the deployment environment. Practice uses the sample deck.
+const sample=require('../event.sample.json')
+const config=process.env.WORKSHOP_WHO?{...sample,who:JSON.parse(process.env.WORKSHOP_WHO)}:sample
 const room=createRoom(config)
 
 function database(cfg,bucket){
@@ -50,6 +52,12 @@ function database(cfg,bucket){
     await save(draft)
     continue
    }
+   if(draft.id==='P03'&&!room.at(draft)){
+    // A saved room may have been paused on a question removed from the new deck.
+    Object.assign(draft,{id:'P03S',step:0,until:0,left:0,epoch:draft.epoch+1})
+    await save(draft)
+    continue
+   }
    if(room.tick(draft,Date.now())){
     await save(draft)
     continue
@@ -61,10 +69,24 @@ function database(cfg,bucket){
   }
   throw Error('Busy')
  }
- return {update}
+ // Separate, private rows keep all image bytes out of live snapshots and SSE.
+ const photoKey=i=>bucket+'-who-'+i
+ const readPhoto=i=>rpc({bucket:photoKey(i),known:-1})
+ async function writePhoto(i,file){
+  const {rev}=await readPhoto(i)
+  const result=await rpc({bucket:photoKey(i),known:rev,draft:file||{empty:true}})
+  if(!result.saved)throw Error('Photo changed')
+  await update(s=>{
+   s.photoSlots??={}
+   if(file)s.photoSlots[i]=true
+   else delete s.photoSlots[i]
+  })
+ }
+ return {update,readPhoto,writePhoto}
 }
 function resetRoom(s){
  const fresh=initial(config)
+ if(s.photoSlots)fresh.photoSlots=s.photoSlots
  fresh.rev=s.rev
  fresh.generation=s.rev+1
  fresh.epoch=s.epoch+1
