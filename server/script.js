@@ -99,13 +99,15 @@ function games(room,s,x,k,p,rows,next){
   if(room.mixing(s))return result('자, 내 닉네임을 한번 따라가 보세요. 오늘은 누구와 한 팀이 될까요?', '이 화면에서 잠시 기다리세요. 팀이 공개되면 착석을 안내합니다.')
   return result('떠올리신 분이랑 같은 팀이 되셨나요? 같은 줄에 있는 분들이 오늘 한 팀이에요. 닉네임 위에 대표라고 뜨신 분들은 손 한번 들어 보실까요? 대표를 중심으로 모여서 휴대폰에서 착석 완료를 눌러 주세요.\n오늘은 모든 게임 점수를 합쳐서 1위 팀에 상품을 드립니다. 각자 맞힌 만큼 팀 점수가 되는 게임도 있고, 다 같이 답 하나를 정하는 게임도 있어요.', '세 팀의 착석을 확인하세요. 대표는 참석자·팀 관리에서 변경합니다. 재추첨은 팀명 접수 전까지만 가능합니다.')
  case 'P02':
-  const format=room.conf.who.some((q,i)=>q.photo&&(!q.managed||s.photoSlots?.[i]))?'사진이나 이야기를 보고 주인공을 맞혀 주세요.':'두 가지 단서를 듣고 누구의 이야기인지 맞혀 주세요.'
-  return k?result('세 팀이 고른 이름부터 볼까요? A팀부터 차례로, 어떤 질문에 팀원 모두 “저도요” 하셨는지 알려 주세요. 혹시 마지막 한 분 때문에 아깝게 탈락한 후보도 있었어요?\n'+G.who+' 총 '+room.conf.who.length+'문제예요. '+format+' 30초 안에 각자 답을 골라 주세요. 한 분이 맞힐 때마다 우리 팀에 1점이 들어갑니다.', '각 팀 1분씩 소개합니다. 퀴즈는 모두가 한 표씩 참여합니다.'):
+  const tmiCount=room.conf.tmi?.length||0
+  const format=tmiCount?'먼저 두 가지 TMI를 듣고 주인공을 맞히는 '+tmiCount+'문제, 이어서 어린 시절 사진 '+room.conf.who.length+'문제입니다.':room.conf.who.some((q,i)=>q.photo&&(!q.managed||s.photoSlots?.[i]))?'사진이나 이야기를 보고 주인공을 맞혀 주세요.':'두 가지 단서를 듣고 누구의 이야기인지 맞혀 주세요.'
+  return k?result('세 팀이 고른 이름부터 볼까요? A팀부터 차례로, 어떤 질문에 팀원 모두 “저도요” 하셨는지 알려 주세요. 혹시 마지막 한 분 때문에 아깝게 탈락한 후보도 있었어요?\n'+G.who+' 총 '+(room.conf.who.length+tmiCount)+'문제예요. '+format+' 30초 안에 각자 답을 골라 주세요. 한 분이 맞힐 때마다 우리 팀에 1점이 들어갑니다.', '각 팀 1분씩 소개합니다. 퀴즈는 모두가 한 표씩 참여합니다.'):
    result(G.common,'한마디 1분, 공통점 찾기 5분, 팀명 등록 1분입니다. 대표가 팀 이름과 공통점을 제출합니다.')
+ case 'P03T':
  case 'P03':{
-  const a=room.conf.who[n]
+  const a=x.whoItem
   if(x.visual&&!x.result){
-   const lead=(n+1)+'번입니다. '
+   const lead=(!n&&room.conf.tmi?.length?'이제 어린 시절 사진을 볼게요. ':'')+(n+1)+'번입니다. '
    return result(lead+a.question+' '+(a.example?'지금은 AI로 만든 연습용 사진이에요. ':'')+'세 분 중 한 분을 골라 주세요.',
     '30초 동안 각자 선택합니다. 맞힌 한 분당 팀에 1점입니다.'+(a.example?' 예시 사진과 보기의 이름은 무관합니다.':''))
   }
@@ -121,7 +123,7 @@ function games(room,s,x,k,p,rows,next){
     result('정답은 '+answer+'입니다! '+score+(wins?'어디를 보고 알아보셨어요?':'이렇게 보니까 느낌이 많이 다르죠?'),
      '사진 주인공이 원하면 언제 찍은 사진인지 짧게 들어 보세요.')
   }
-  return result('정답은 '+answer+'입니다! '+(rows.length?rows.length+'명 중에 '+wins+'명이 맞히셨어요. ':'')+(wins?'어떤 얘기에서 눈치채셨어요?':'어느 부분에서 제일 헷갈리셨어요?'),a.example?'가상으로 만든 사례입니다. 실제 응답을 적용한 후에만 당사자의 이야기를 들어 주세요.':'본인이 원할 때만 사연을 듣고 다음 문제로 넘어가세요.',n===room.conf.who.length-1?'인물 퀴즈가 끝났습니다. 어느 이야기가 제일 의외였어요?':'')
+  return result('정답은 '+answer+'입니다! '+(rows.length?rows.length+'명 중에 '+wins+'명이 맞히셨어요. ':'')+(wins?'어떤 얘기에서 눈치채셨어요?':'어느 부분에서 제일 헷갈리셨어요?'),a.example?'가상으로 만든 사례입니다. 실제 응답을 적용한 후에만 당사자의 이야기를 들어 주세요.':'본인이 원할 때만 사연을 듣고 다음 문제로 넘어가세요.',k===room.scene(s).steps.length-1?(s.id==='P03T'?'팀원 TMI 퀴즈가 끝났습니다. 다음은 어린 시절 사진 퀴즈입니다.':'인물 퀴즈가 끝났습니다. 어느 이야기가 제일 의외였어요?'):'')
  }
  case 'P04':{
   const question=room.scene(s).steps[n*2],opts=question.detail

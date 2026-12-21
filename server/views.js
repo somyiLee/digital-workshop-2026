@@ -85,7 +85,7 @@ function views(room,urls,screenURL){
   if(id==='P02'&&x.result)table('우리 팀의 공통점',teams.map(t=>[s.teamNames[t],s.traits[t]||'미제출']))
   let storyLines=x.hints,nextHint
   if(kind==='who'&&x.visual){
-   const clues=conf.who[Math.floor(k/2)].hints||[],shown=p?.hintCount||0
+   const clues=x.whoItem.hints||[],shown=p?.hintCount||0
    if(shown<clues.length)nextHint=shown+1
    if(shown){
     storyLines=clues.slice(0,shown)
@@ -93,7 +93,7 @@ function views(room,urls,screenURL){
     html=html.replace('</b></div><div class="tmiChoices">',()=>'</b>'+tips+'</div><div class="tmiChoices">')
    }
   }
-  if(id==='P03'&&x.result)({html,heading,detail}=games.whoResult(s,x,rows))
+  if(x.whoItem&&x.result)({html,heading,detail}=games.whoResult(s,x,rows))
   if(id==='P04'&&k<10){
    const vote=games.vote(s,x,rows)
    html=vote.html;live=vote.live
@@ -176,7 +176,7 @@ function views(room,urls,screenURL){
   const initialTime=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
   let html=status(draft,count).pubView.html.replaceAll('<span data-clock></span>',initialTime)
   // The console is open without a PIN. Managed photos are only fetched on air.
-  if(id==='P03'&&conf.who[Math.floor(step/2)]?.managed){
+  if(x.whoItem?.managed){
    html=html.replace(/<img class="albumPic" data-photo="[^"]+"[^>]*>/,'<div class="albumPic photoPending">사진은 출제할 때 공개됩니다</div>')
   }
   return html
@@ -225,9 +225,9 @@ function views(room,urls,screenURL){
   if(k==='letter')data.canSend=data.canSend&&s.step===t
   if(s.id>='T06'&&s.id<='T17'){data.groups=DATA.groups;data.parts=deck.parts}
   if(k==='who'&&!x.opts)data.people=conf.roster.concat(conf.staff).filter(Boolean).sort()
-  if((s.id==='P03'||s.id==='P04')&&pubView.result){
+  if((x.whoItem||s.id==='P04')&&pubView.result){
    data.points=s.scores[room.qkey(s)]?.[t]??0
-   data.hit=response?(s.id==='P04'?response.pick===p.choice:response.value===conf.who[Math.floor(s.step/2)].answer):null
+   data.hit=response?(s.id==='P04'?response.pick===p.choice:response.value===x.whoItem.answer):null
   }
   return data
  }

@@ -122,7 +122,7 @@
  .live-M .mBody:has(.projectStrip) h2{font-size:23px}
  .mBody:has(.projectStrip) .buzzer{width:132px;height:132px;font-size:19px}
 }
-.desk[data-scene="P01"] .notepad p,.desk[data-scene="P03"] .notepad p,.desk[data-scene="P04"] .notepad p,.desk[data-scene="P07"] .notepad p{font-size:22px;line-height:1.4}
+.desk[data-scene="P01"] .notepad p,.desk[data-scene="P03T"] .notepad p,.desk[data-scene="P03"] .notepad p,.desk[data-scene="P04"] .notepad p,.desk[data-scene="P07"] .notepad p{font-size:22px;line-height:1.4}
 /* Drawing round and team answer */
 .sketchPair .copy h2{font-size:88px;word-break:keep-all;line-height:1.14;text-wrap:balance}
 .sketchPair .copy p{font-size:41px;text-wrap:balance}

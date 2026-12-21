@@ -61,38 +61,44 @@ scene('P02','우리 팀의 공통점','모두에게 해당하는 질문 하나�
 const common='팀원 모두가 “저도요”라고 답할 수 있는 질문은?'
 step('팀명 접수',tf('01 · Meet the Cast',hero('우리 팀의 공통점','팀원 모두가 “저도요”라고<br>답할 수 있는 질문은?','공통점으로 팀 이름을 지어 주세요.',0),'07:00','한마디 1분　·　공통점 찾기 5분　·　팀명 등록 1분'),common,'요즘 자주 하는 말을 한마디씩 나누고 공통점으로 팀 이름을 정해 주세요.',{kind:'team',seconds:420})
 result('마감 및 팀 소개')
-scene('P03','Who Am I?','한 사람씩 답을 고릅니다. 정답자마다 소속 팀에 1점입니다.')
-config.who.forEach(({question,choices,answer,hints,example,photo,managed},i)=>{
- const opts=choices.length?choices:null,idx=pad(i+1)+' / '+pad(config.who.length)
- const ans=opts?answer+' · '+choices['ABC'.indexOf(answer)]:answer
- const visual=photo==='sample'
-  ?'<div class="albumPic samplePic" role="img" aria-label="AI 예시 사진" style="background-position:'+((i-3)*50)+'% center"></div>'
-  :photo?'<img class="albumPic" data-photo="/who-photo/'+pad(i+1)+'" alt="어린 시절 사진">':undefined
- const picks=opts?'<div class="tmiChoices">'+opts.map((v,j)=>'<div><i>'+abc(j)+'</i>'+safe(v)+'</div>').join('')+'</div>':''
- const prompt=photo||hints?.length?question:'이야기의 주인공은 누구일까요?'
- const story=photo?'':(hints?.length?hints:[question]).map((line,j)=>'<p><small>0'+(j+1)+'</small>'+safe(line)+'</p>').join('')
- const body=(visual||'')+'<div class="tmiIntro"><div class="tmiStory"><b>'+safe(prompt)+'</b>'+story+'</div>'+picks+'</div>'
- const label=example?(photo?'AI 예시 사진':'예시 퀴즈')+'　·　':''
- const html=frame(sc.name,body,label+idx+'　　 <span data-clock></span>',foot('각자 선택　·　맞힌 사람마다 우리 팀에 1점'),photo?'tmiPage photoPage':'tmiPage')
- step(idx+(photo?' 어린 시절 사진':' 문제'),html,question,opts||'이름을 선택해 주세요.',{kind:'who',ans,opts,idx,hints:photo?undefined:hints,example,visual})
- const promptStep=sc.steps.at(-1)
- result(idx+' 정답과 득점',ans,{idx,example,visual})
- // Until a private photo is supplied, the corresponding story is still playable.
- if(managed&&photo&&hints?.length){
-  const heading='이야기의 주인공은 누구일까요?'
-  const lines=hints.map((line,j)=>'<p><small>'+pad(j+1)+'</small>'+safe(line)+'</p>').join('')
-  const fallback='<div class="tmiIntro"><div class="tmiStory"><b>'+heading+'</b>'+lines+'</div>'+picks+'</div>'
-  promptStep.withoutPhoto={...promptStep,heading,hints,visual:undefined,title:idx+' 이야기',
-   html:frame(sc.name,fallback,idx+'　　 <span data-clock></span>',foot('각자 선택　·　맞힌 사람마다 우리 팀에 1점'),'tmiPage')}
-  const resultStep=sc.steps.at(-1)
-  resultStep.withoutPhoto={...resultStep,visual:undefined}
- }
-})
+function whoQuiz(id,title,items){
+ scene(id,title,'한 사람씩 답을 고릅니다. 정답자마다 소속 팀에 1점입니다.')
+ items.forEach((item,i)=>{
+  const {question,choices,answer,hints,example,photo,managed}=item
+  const opts=choices.length?choices:null,idx=pad(i+1)+' / '+pad(items.length)
+  const ans=opts?answer+' · '+choices['ABC'.indexOf(answer)]:answer
+  const visual=photo==='sample'
+   ?'<div class="albumPic samplePic" role="img" aria-label="AI 예시 사진" style="background-position:'+((i-3)*50)+'% center"></div>'
+   :photo?'<img class="albumPic" data-photo="/who-photo/'+pad(i+1)+'" alt="어린 시절 사진">':undefined
+  const picks=opts?'<div class="tmiChoices">'+opts.map((v,j)=>'<div><i>'+abc(j)+'</i>'+safe(v)+'</div>').join('')+'</div>':''
+  const prompt=photo||hints?.length?question:'이야기의 주인공은 누구일까요?'
+  const story=photo?'':(hints?.length?hints:[question]).map((line,j)=>'<p><small>0'+(j+1)+'</small>'+safe(line)+'</p>').join('')
+  const body=(visual||'')+'<div class="tmiIntro"><div class="tmiStory"><b>'+safe(prompt)+'</b>'+story+'</div>'+picks+'</div>'
+  const label=example?(photo?'AI 예시 사진':'예시 퀴즈')+'　·　':''
+  const html=frame(sc.name,body,label+idx+'　　 <span data-clock></span>',foot('각자 선택　·　맞힌 사람마다 우리 팀에 1점'),photo?'tmiPage photoPage':'tmiPage')
+  step(idx+(photo?' 어린 시절 사진':id==='P03T'?' 팀원 TMI':' 문제'),html,question,opts||'이름을 선택해 주세요.',{kind:'who',whoItem:item,ans,opts,idx,hints:photo?undefined:hints,example,visual})
+  const promptStep=sc.steps.at(-1)
+  result(idx+' 정답과 득점',ans,{whoItem:item,idx,example,visual})
+  // Until a private photo is supplied, the corresponding story is still playable.
+  if(managed&&photo&&hints?.length){
+   const heading='이야기의 주인공은 누구일까요?'
+   const lines=hints.map((line,j)=>'<p><small>'+pad(j+1)+'</small>'+safe(line)+'</p>').join('')
+   const fallback='<div class="tmiIntro"><div class="tmiStory"><b>'+heading+'</b>'+lines+'</div>'+picks+'</div>'
+   promptStep.withoutPhoto={...promptStep,heading,hints,visual:undefined,title:idx+' 이야기',
+    html:frame(sc.name,fallback,idx+'　　 <span data-clock></span>',foot('각자 선택　·　맞힌 사람마다 우리 팀에 1점'),'tmiPage')}
+   const resultStep=sc.steps.at(-1)
+   resultStep.withoutPhoto={...resultStep,visual:undefined}
+  }
+ })
+}
+const hasTmi=!!config.tmi?.length
+if(hasTmi)whoQuiz('P03T','팀원 TMI 퀴즈',config.tmi)
+whoQuiz('P03',hasTmi?'어린 시절 사진 퀴즈':'Who Am I?',config.who)
 function standings(id,game,label){
  scene(id,label+' · 중간 점수')
  step('팀별 중간 점수',frame('팀별 중간 점수',''),label,'',{kind:'standings',game})
 }
-standings('P03S','P03','인물 퀴즈')
+standings('P03S','P03',hasTmi?'TMI + 사진':'인물 퀴즈')
 chapter('P03B','02','Behind the Scenes','Behind<br>the Scenes','함께 일해도 몰랐던 이야기',2,
  '이번에도 각자 하나씩 선택하세요. 맞힌 분 한 명당 우리 팀에 1점입니다.')
 scene('P04','상무님의 선택','상무님이 고르실 답을 예상해 주세요. 상무님이 답하신 뒤에 비율을 공개합니다.')

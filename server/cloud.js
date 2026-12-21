@@ -4,7 +4,11 @@ const {createRoom,initial}=require('./room')
 const views=require('./views')
 // Live questions stay in the deployment environment. Practice uses the sample deck.
 const sample=require('../event.sample.json')
-const config=process.env.WORKSHOP_WHO?{...sample,who:JSON.parse(process.env.WORKSHOP_WHO)}:sample
+const config={
+ ...sample,
+ who:process.env.WORKSHOP_WHO?JSON.parse(process.env.WORKSHOP_WHO):sample.who,
+ tmi:process.env.WORKSHOP_TMI?JSON.parse(process.env.WORKSHOP_TMI):[]
+}
 const room=createRoom(config)
 
 function database(cfg,bucket){
@@ -52,7 +56,7 @@ function database(cfg,bucket){
     await save(draft)
     continue
    }
-   if(draft.id==='P03'&&!room.at(draft)){
+   if(['P03T','P03'].includes(draft.id)&&!room.map[draft.id]?.steps[draft.step]){
     // A saved room may have been paused on a question removed from the new deck.
     Object.assign(draft,{id:'P03S',step:0,until:0,left:0,epoch:draft.epoch+1})
     await save(draft)

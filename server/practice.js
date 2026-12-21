@@ -107,7 +107,7 @@ module.exports=function createPractice(origin,resume){
    case 'poll':a={pick:i%4===0?1:i%x.detail.length};break
    case 'team':a={name:teams[i],common:common[i]};break
    case 'who':{
-    const right=config.who[q].answer
+    const right=x.whoItem.answer
     a={value:(q+i)%3?right:x.opts?'ABC'[(1+'ABC'.indexOf(right)+i%2)%3]:config.roster[(q+10)%21]}
     break
    }
@@ -182,7 +182,7 @@ module.exports=function createPractice(origin,resume){
   }else if(who==='H'&&['replay','ballot'].includes(a.type)){
    s.paused=false
    const id=a.type==='ballot'?'T09':s.id
-   const step=id==='T09'?1:['P03','P04','P07'].includes(id)?2*Math.floor(s.step/2):id==='P05'?4*Math.floor(s.step/4):id==='P01'?s.step:0
+   const step=id==='T09'?1:['P03T','P03','P04','P07'].includes(id)?2*Math.floor(s.step/2):id==='P05'?4*Math.floor(s.step/4):id==='P01'?s.step:0
    const key=room.qkey({id,step})
    delete s.polls[key]
    delete s.scores[key]

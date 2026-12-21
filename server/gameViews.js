@@ -39,7 +39,7 @@ module.exports=function gameViews(room,e){
   return {html,teamsText}
  }
  function whoResult(s,x,rows){
-  const {choices,answer}=room.conf.who[Math.floor(s.step/2)]
+  const {choices,answer}=x.whoItem
   const win=rows.filter(r=>r.value===answer).length
   const answerLabel=choices.length?answer+' · '+choices['ABC'.indexOf(answer)]:answer
   const points=awards(s)
@@ -48,7 +48,7 @@ module.exports=function gameViews(room,e){
   const note=x.example?(x.visual?'사진과 정답은 연습용입니다.':'가상 응답으로 만든 예시입니다.'):''
   const result='<div class="rightGuess"><b>'+(x.example?'예시 정답':'정답')+'</b><h2>'+e(answerLabel)+'</h2><p>'+info+'</p></div>'
   const body=x.visual?'<div class="albumAnswer">'+x.visual+result+'</div>':result
-  const html=frame('Who Am I?',body+points.html,label+x.idx,foot('정답자 한 명당 팀에 1점',note),'guessResult')
+  const html=frame(room.scene(s).name,body+points.html,label+x.idx,foot('정답자 한 명당 팀에 1점',note),'guessResult')
   return {html,heading:'정답 · '+answerLabel,detail:[info,...points.teamsText]}
  }
  function vote(s,x,rows){

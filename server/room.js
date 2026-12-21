@@ -52,6 +52,12 @@ function initial(conf,practice=false){
 }
 function createRoom(conf){
  check(Array.isArray(conf.roster)&&conf.staff.length===3&&Array.isArray(conf.who)&&conf.who.length>0&&conf.who.length<=99&&Array.isArray(conf.letters)&&conf.letters.length>0&&conf.letters.every(note=>typeof note==='string'&&note.trim()),'행사 자료 개수가 맞지 않습니다.')
+ const tmi=conf.tmi??[]
+ check(Array.isArray(tmi)&&tmi.length<=99&&tmi.every(item=>
+  !item.photo&&typeof item.question==='string'&&item.question.trim()&&
+  Array.isArray(item.hints)&&item.hints.length===2&&item.hints.every(h=>typeof h==='string'&&h.trim())&&
+  Array.isArray(item.choices)&&item.choices.length===3&&item.choices.every(v=>typeof v==='string'&&v.trim())&&
+  new Set(item.choices).size===3&&/^[ABC]$/.test(item.answer)),'팀원 TMI 문항별 단서 두 개, 보기 세 개와 정답을 확인하세요.')
  const rubrics={P03:[conf.who.length,7],P04:[5,7],P05:[DATA.quiz.length,6],P07:[DATA.sketches.length,7],P08:[1,14]}
  check(new Set(conf.roster.filter(Boolean)).size===conf.roster.filter(Boolean).length,'팀 명단에 같은 이름이 두 번 있습니다.')
  for(const [i,item] of conf.who.entries()){
@@ -73,7 +79,7 @@ function createRoom(conf){
   if(!x?.withoutPhoto||s.photoSlots?.[Math.floor(s.step/2)])return x
   return x.withoutPhoto
  }
- const question=({id,step})=>['P03','P04','P07'].includes(id)?Math.floor(step/2):id==='P05'?Math.floor(step/4):0
+ const question=({id,step})=>['P03T','P03','P04','P07'].includes(id)?Math.floor(step/2):id==='P05'?Math.floor(step/4):0
  const qkey=s=>s.id+'-'+question(s)
  const round=s=>s.polls[qkey(s)]
  const collecting=s=>inputs.includes(at(s).kind)&&(duration(s)>0||at(s).kind==='vote')
@@ -94,14 +100,19 @@ function createRoom(conf){
  function board(s,final=true){
   const extra=Object.keys(bonusNames).map(id=>totals(s,id))
   return teams.map(t=>{
-   const points=Object.keys(rubrics).slice(0,final?5:3).map(id=>Array.from({length:rubrics[id][0]},(_,q)=>s.scores[id+'-'+q]?.[t]??0).reduce((sum,n)=>sum+n,0))
+   const sum=(id,count)=>Array.from({length:count},(_,q)=>s.scores[id+'-'+q]?.[t]??0).reduce((a,b)=>a+b,0)
+   const points=Object.keys(rubrics).slice(0,final?5:3).map(id=>sum(id,rubrics[id][0]))
+   // Keep separate answers and corrections, but one Who Am I column in the final ranking.
+   const tmiPoints=sum('P03T',tmi.length)
+   points[0]+=tmiPoints
    if(extra.some(Boolean))points.push(...extra.map(values=>values?.[t]??0))
-   return {t,name:s.teamNames[t],points,total:points.reduce((a,b)=>a+b,0)}
+   return {t,name:s.teamNames[t],points,...(tmi.length?{tmiPoints}:{}),total:points.reduce((a,b)=>a+b,0)}
   }).sort((a,b)=>b.total-a.total)
  }
  // Sort the live strip by team, even when the ranking changes. Never expose individual responses.
  function scoreGame(s){
   const id=s.bonus?.kind||at(s).game||s.id
+  if(id==='P03T')return 'P03'
   return own(gameNames,id)?id:null
  }
  function scoreboard(s){
@@ -114,7 +125,7 @@ function createRoom(conf){
    row.tied=rows.some(r=>r.t!==row.t&&r.total===row.total)
    row.share=lead?Math.round(row.total/lead*100):0
   }
-  return {active:ids.indexOf(scoreGame(s)),labels:ids.map(id=>gameNames[id]),rows}
+  return {active:ids.indexOf(scoreGame(s)),labels:ids.map(id=>id==='P03'&&tmi.length?'TMI + 사진':gameNames[id]),rows}
  }
  function log(s,msg){s.logs.unshift({time:Date.now(),msg});s.logs=s.logs.slice(0,80)}
  function close(s){
@@ -174,9 +185,9 @@ function createRoom(conf){
     const r=p.answers[t]
     if(r){s.teamNames[t]=r.name;s.traits[t]=r.common}
    }
-   if(id==='P03'){
-    const q=Math.floor(step/2)
-    const right=r=>r.value===conf.who[q].answer
+   if(x.whoItem){
+    const q=question(s)
+    const right=r=>r.value===x.whoItem.answer
     score(s,id,q,teams.map(t=>Object.values(p.answers).filter(r=>r.team===t&&right(r)).length))
    }
   }
@@ -335,7 +346,7 @@ function createRoom(conf){
   switch(a.type){
   case 'move':return transition(s,a.id,a.step,now,a.confirm===true,a.minutes)
   case 'whoHint':{
-   const hints=conf.who[question(s)]?.hints
+   const hints=x.whoItem?.hints
    check(x.kind==='who'&&x.visual&&p?.open&&!s.paused&&(p.hintCount||0)<hints?.length,'공개할 힌트가 없습니다.')
    p.hintCount=(p.hintCount||0)+1
    return
@@ -373,8 +384,9 @@ function createRoom(conf){
   case 'correct':{
    if(a.id==='P04')check(s.polls['P04-'+a.q]?.published,'상무님의 선택을 공개한 뒤 정정할 수 있습니다.')
    const extra=own(scoreValue,a.id)&&own(s.scores,a.id+'-'+a.q)
-   check(Number.isInteger(a.q)&&a.q>=0&&(extra||own(rubrics,a.id)&&a.q<rubrics[a.id][0]))
-   check(teams.includes(a.team)&&Number.isInteger(a.points)&&a.points>=0&&a.points<=(extra?scoreValue[a.id]:['P03','P04'].includes(a.id)?members(s,a.team).length:rubrics[a.id][1]))
+   const count=a.id==='P03T'?tmi.length:own(rubrics,a.id)?rubrics[a.id][0]:0
+   check(Number.isInteger(a.q)&&a.q>=0&&(extra||a.q<count))
+   check(teams.includes(a.team)&&Number.isInteger(a.points)&&a.points>=0&&a.points<=(extra?scoreValue[a.id]:['P03T','P03','P04'].includes(a.id)?members(s,a.team).length:rubrics[a.id][1]))
    const reason=text(a.reason,100),v=s.scores[a.id+'-'+a.q]??=[0,0,0],was=v[a.team]
    v[a.team]=a.points
    return log(s,a.id+' '+(a.q+1)+'번 '+ab(a.team)+'팀 '+was+' → '+a.points+'점 · '+reason)
@@ -486,7 +498,7 @@ function createRoom(conf){
   }
   if(target.id==='T09'&&dir<0&&!hasVotes(s))step=0
   const active=round(s)?.open&&inputs.includes(at(s).kind)&&!['seat','letter','buzz'].includes(at(s).kind)
-  const reveal=target.id==='P03'&&step%2===1||target.id==='P04'&&step%2===1||
+  const reveal=['P03T','P03','P04'].includes(target.id)&&step%2===1||
     ['P05','P07'].includes(target.id)&&target.steps[step].result||
     target.id==='P08'&&step===1||target.id==='P10'&&step>0
   let confirm=''

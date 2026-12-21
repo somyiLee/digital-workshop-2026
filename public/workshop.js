@@ -463,8 +463,15 @@ const input=(n,p,limit=65)=>`<input name="${n}" placeholder="${p}" aria-label="$
 function scoreTable(){
  const {rows,labels,active}=v.scoreboard
  const head=rows.map(row=>'<th scope="col" data-t="'+row.t+'"><b>'+ab(row.t)+'</b>'+e(row.name)+'</th>').join('')
- const body=labels.map((label,i)=>'<tr'+(active===i?' class="currentGame"':'')+'><th scope="row">'+e(label)+'</th>'+
-  rows.map(row=>'<td>'+row.points[i]+'</td>').join('')+'</tr>').join('')
+ const line=(label,highlight,value)=>'<tr'+(highlight?' class="currentGame"':'')+'><th scope="row">'+e(label)+'</th>'+
+  rows.map(row=>'<td>'+value(row)+'</td>').join('')+'</tr>'
+ const body=labels.map((label,i)=>{
+  if(i===0&&rows[0].tmiPoints!=null){
+   return line('팀원 TMI',active===0&&v.id!=='P03',r=>r.tmiPoints)+
+    line('사진 퀴즈',active===0&&v.id!=='P03T',r=>r.points[0]-r.tmiPoints)
+  }
+  return line(label,active===i,r=>r.points[i])
+ }).join('')
  return '<table class="gameScores"><caption>게임별 팀 점수</caption><thead><tr><th scope="col">게임</th>'+head+'</tr></thead><tbody>'+body+
   '</tbody><tfoot><tr><th scope="row">누적 점수</th>'+rows.map(row=>'<td data-best="'+(row.total>0&&row.rank===1)+'">'+row.total+'점'+(row.total?'<small>'+(row.tied?'공동 ':'')+row.rank+'위</small>':'')+'</td>').join('')+'</tr></tfoot></table>'
 }
@@ -497,9 +504,9 @@ function show(which){
  }
  case 'responses':return boxes('응답함 · '+v.answers.length+'건',v.id==='P04'?'참여 인원만 표시합니다. 상무님의 답을 선택하면 전체 득표율이 공개됩니다.':v.id==='T09'?'익명 투표입니다. 마감 후 항목별 집계를 확인할 수 있어요.':v.answers.map(r=>section(e(r.value),e(v.teams[r.team]))).join('')||'이 장면의 제출 내역이 없습니다.')
  case 'scores':{
-  const table=scoreTable()
+  const table=scoreTable(),withTmi=v.scoreboard.rows[0].tmiPoints!=null
   if(role!=='H'||v.bonus)return boxes('팀별 점수표',table)
-  return boxes('팀별 점수표',table+`<details><summary>문제별 내역과 정정</summary>${Object.entries(v.scores).map(([key,row])=>'<p>'+({song:'노래',bingo:'빙고'}[key.split('-')[0]]||key.split('-')[0])+' '+(+key.split('-')[1]+1)+'번　'+row.join(' / ')+'</p>').join('')}<form data-submit="correct"><select name="id"><option>P03</option><option>P04</option><option>P05</option><option value="P07">P07 · 그림</option><option>P08</option>${v.board[0].points.length>5?'<option value="song">노래</option><option value="bingo">빙고</option>':''}</select><select name="team">${options(v.teams,0)}</select>${input('q','문제 번호')+input('points','수정 점수')+input('reason','정정 사유')}<button class="primary">점수 정정</button></form></details>`)
+  return boxes('팀별 점수표',table+`<details><summary>문제별 내역과 정정</summary>${Object.entries(v.scores).map(([key,row])=>'<p>'+({song:'노래',bingo:'빙고',P03T:'팀원 TMI',P03:withTmi?'사진':'인물'}[key.split('-')[0]]||key.split('-')[0])+' '+(+key.split('-')[1]+1)+'번　'+row.join(' / ')+'</p>').join('')}<form data-submit="correct"><select name="id">${withTmi?'<option value="P03T">팀원 TMI</option><option value="P03">사진 퀴즈</option>':'<option>P03</option>'}<option>P04</option><option>P05</option><option value="P07">P07 · 그림</option><option>P08</option>${v.board[0].points.length>5?'<option value="song">노래</option><option value="bingo">빙고</option>':''}</select><select name="team">${options(v.teams,0)}</select>${input('q','문제 번호')+input('points','수정 점수')+input('reason','정정 사유')}<button class="primary">점수 정정</button></form></details>`)
  }
  case 'notes':{
   const info=v.index[preview?.n??v.n],n=preview?.step??v.step
@@ -623,7 +630,7 @@ function participantStandings(){
 }
 function mobile(){
  const beforeGame=!v.bonus&&(!v.id.startsWith('P')||v.id==='P01'&&v.step===0)
- const interactive=v.bonus||v.recap||tab==='team'||(v.id==='P03'&&v.result)||['team','who','vote','decision','buzz','clue','solution','letter'].includes(v.kind)
+ const interactive=v.bonus||v.recap||tab==='team'||(['P03T','P03'].includes(v.id)&&v.result)||['team','who','vote','decision','buzz','clue','solution','letter'].includes(v.kind)
  const mode=!beforeGame?(interactive?'gameView':'gameSlide'):tab==='qa'?'townQA':tab==='search'||v.kind==='poll'?'townActivity':'townSlide'
  const extras=beforeGame&&!tab?((v.kind==='entry'&&!practice?btn('rename','닉네임 변경','headAction wideOnly'):'')+(v.links?.length?btn('sources','자료 보기','headAction wideOnly'):'')):''
 

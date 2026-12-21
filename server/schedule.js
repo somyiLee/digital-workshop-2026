@@ -13,7 +13,7 @@ ranges('T01 T02 T03 T04 T06 T07 T08 T09 T10 T11 T12 T13 T14 T15 T16 T17 T18',
  [0,1,3,5,8,11,13,14,17,21,25,28,31,37,41,42,49,50])
 ranges('P01 P02 P03 P04 P05 P06 P07 P08 P09 P10 P11 P12 P13',
  [60,65,75,95,105,115,125,140,160,165,167,172,175,180])
-Object.assign(times,{P03S:time(95),P07S:time(140),P08S:time(160)})
+Object.assign(times,{P03T:times.P03,P03S:time(95),P07S:time(140),P08S:time(160)})
 // The workshop overview and the Town Hall title share the original opening minute.
 const midOpening=time(0)+':30'
 Object.assign(times,{OP:time(0)+'–'+midOpening,T01:midOpening+'–'+time(1)})

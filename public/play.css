@@ -227,7 +227,7 @@
  .gameView[data-scene="P07"] .mBody>.sketchPad b{font-size:78px}
  .gameView[data-scene="P07"] .mBody>.sketchPad i::after{border-width:6px}
  .gameView[data-scene="P07"] .mBody>.buzzer{margin-top:18px}
- .gameView[data-scene="P03"] .mBody>.mrow{padding:7px 0}
+ .gameView:is([data-scene="P03T"],[data-scene="P03"]) .mBody>.mrow{padding:7px 0}
 }
 
 /* Team colours stay in A/B/C order on the live strip. Recaps sort by total. */

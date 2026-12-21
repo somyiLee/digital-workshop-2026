@@ -1337,3 +1337,77 @@ test('Only the projector receives the song cue, and only until the first buzz or
   assert.equal(view(s,'S').clip,undefined)
  }
 })
+
+test('Team TMI runs before photos with separate answer keys, results and corrections',()=>{
+ const tmi=Array.from({length:21},(_,i)=>({
+  question:'두 가지 TMI의 주인공은?',hints:['첫 번째 단서 '+i,'두 번째 단서 '+i],
+  choices:['가','나','다'],answer:'ABC'[i%3],example:false
+ }))
+ const who=Array.from({length:8},(_,i)=>({
+  question:'사진 속 주인공은?',photo:'0'+(i+1)+'.jpg',photoApproved:true,managed:true,
+  hints:['추가 단서','마지막 단서'],choices:['라','마','바'],answer:'C',example:false
+ }))
+ const conf={...config,tmi,who},r=createRoom(conf),s=initial(conf,true)
+ const render=require('../server/views')(r,['local'],'local')
+ const get=actor=>render.forActor(s,actor,render.status(s,0),new Set(),0)
+ const send=(actor,type,params={})=>r.act(s,actor,{epoch:s.epoch,type,...params},1000)
+ const forward=()=>send('S','slide',{dir:1,confirm:true})
+ s.photoSlots=Object.fromEntries(who.map((_,i)=>[i,true]))
+ assert.equal(r.map.P03T.steps.length,42)
+ assert.equal(r.map.P03.steps.length,16)
+ assert.throws(()=>createRoom({...conf,tmi:[{...tmi[0],hints:['누락']}]}))
+ send('H','move',{id:'P02',step:1,confirm:true})
+ assert.match(get('H').script.say,/29문제/)
+ forward()
+ const team=s.players[0].team
+ for(const [i,item] of tmi.entries()){
+  assert.equal(s.id,'P03T')
+  assert.equal(s.step,2*i)
+  const m=get(0),screen=get('S')
+  assert.deepEqual(m.opts,item.choices)
+  assert.deepEqual(m.story,item.hints)
+  assert.equal(m.visual,undefined)
+  assert.equal(m.until,31000)
+  assert.equal(m.submitted,false)
+  assert(m.canSend)
+  assert.equal(m.idx,String(i+1).padStart(2,'0')+' / 21')
+  for(const hint of item.hints)assert(screen.html.includes(hint))
+  for(const role of [m,screen]){
+   assert(!('whoItem' in role||'answer' in role||'privateNote' in role))
+   assert(!JSON.stringify(role).includes('who-photo'))
+  }
+  assert.match(get('H').privateNote,new RegExp('^'+item.answer))
+  assert.throws(()=>send('H','whoHint'))
+  send(0,'answer',{value:item.answer})
+  if(i%2)send('H','close')
+  else assert(r.tick(s,31001))
+  assert.equal(get(0).hit,true)
+  assert.equal(get(0).points,1)
+  assert.equal(s.scores['P03T-'+i][team],1)
+  assert.equal(get('S').scoreboard.rows[team].total,i+1)
+  forward()
+ }
+ assert.equal(s.id,'P03')
+ assert.equal(s.step,0)
+ assert.equal(get(0).submitted,false)
+ assert.match(get(0).visual,/who-photo\/01/)
+ assert.equal(get(0).idx,'01 / 08')
+ assert.equal(get(0).story,undefined)
+ send(0,'answer',{value:'C'})
+ send('H','close')
+ assert.equal(s.scores['P03-0'][team],1)
+ assert.equal(s.scores['P03T-0'][team],1)
+ assert.equal(get(0).hit,true)
+ assert.equal(get('H').scoreboard.rows[team].total,22)
+ send('H','correct',{id:'P03T',q:0,team,points:0,reason:'정정'})
+ assert.equal(s.scores['P03-0'][team],1)
+ assert.throws(()=>send('H','correct',{id:'P03T',q:21,team,points:0,reason:'범위 밖'}))
+ send('H','move',{id:'P03',step:15})
+ forward()
+ assert.equal(s.id,'P03S')
+ const board=get('S').scoreboard
+ assert.equal(board.rows[team].tmiPoints,20)
+ assert.equal(board.rows[team].points[board.active],21)
+ assert.equal(board.rows[team].total,21)
+ assert.equal(r.board(s)[0].total,21)
+})
